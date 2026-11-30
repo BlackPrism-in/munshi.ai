@@ -422,13 +422,52 @@
 
   // ---------- Mic / text ----------
   const mic = $("#mic");
+  // Voice: the browser's own speech recognition (in the chosen language) turns speech into text, then the
+  // server's AI (Claude) does the bookkeeping. Falls back to uploading audio only if recognition is missing.
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let recog = null, heard = "";
+  function startRecognition() {
+    recog = new SR();
+    recog.lang = I18N.tts;
+    recog.interimResults = true;
+    recog.continuous = true;
+    recog.maxAlternatives = 1;
+    heard = "";
+    recog.onresult = (e) => {
+      heard = [...e.results].map((r) => r[0].transcript).join(" ").trim();
+      $("#status").textContent = "“" + heard + "”";
+    };
+    recog.onerror = (e) => {
+      mic.classList.remove("rec");
+      if (e.error === "not-allowed") toast("Mic ki permission chahiye.");
+      else if (e.error !== "aborted" && e.error !== "no-speech") toast("Awaaz samajh nahi aayi. Dobara bolo.");
+    };
+    recog.onend = () => {
+      const wasOn = mic.classList.contains("rec");
+      mic.classList.remove("rec");
+      if (wasOn || heard) {
+        const text = heard;
+        heard = "";
+        if (text) submit({ text, voice: true });
+        else status("Mic dabao aur bolo");
+      }
+    };
+    recog.start();
+  }
   mic.addEventListener("click", async () => {
     if (mic.classList.contains("rec")) {
+      if (recog) { recog.stop(); return; }
       mic.classList.remove("rec");
       const audio = await stopRec();
       if (audio) submit({ audio });
       return;
     }
+    if (SR) {
+      try { startRecognition(); mic.classList.add("rec"); status("Sun raha hoon… bolne ke baad dobara dabao"); }
+      catch { toast("Mic shuru nahi ho paya."); }
+      return;
+    }
+    recog = null;
     if (await startRec()) { mic.classList.add("rec"); status("Sun raha hoon… bolne ke baad dobara dabao"); }
   });
   $("#kbd").addEventListener("click", () => { const f = $("#text-form"); f.hidden = !f.hidden; if (!f.hidden) $("#text-input").focus(); });
@@ -449,14 +488,14 @@
     if (openParty) ctx.current_party = db.parties[openParty]?.name;
     return ctx;
   }
-  async function submit({ audio, text = "" }) {
+  async function submit({ audio, text = "", voice = false }) {
     mic.classList.add("busy");
     status("Munshi samajh raha hai…");
-    const source = [audio && "voice", photos.length && "photo", text && "text"].filter(Boolean).join("+");
+    const source = [(audio || voice) && "voice", photos.length && "photo", text && !voice && "text"].filter(Boolean).join("+");
     try {
       const r = await fetch("api/parse", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lang: I18N.lang, audio, text, images: photos.map(({ mimeType, data }) => ({ mimeType, data })), context: context() }),
+        body: JSON.stringify({ lang: I18N.lang, source: voice || audio ? "voice" : "text", audio, text, images: photos.map(({ mimeType, data }) => ({ mimeType, data })), context: context() }),
       });
       const out = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(out.error || "Server error");

@@ -1,0 +1,22 @@
+# Render Blueprint: Dashboard -> New -> Blueprint -> pick this repo. Free plan.
+services:
+  - type: web
+    name: munshi
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: ANTHROPIC_API_KEY
+        sync: false          # paste your key in the Render dashboard when asked
+      - key: AUTH_SECRET
+        generateValue: true  # signs login codes and sessions
+      - key: OTP_EXPOSE_CODE
+        value: "true"        # shows the login code on screen until WhatsApp sending is configured

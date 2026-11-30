@@ -92,9 +92,27 @@ Microphone and camera need `localhost` or HTTPS.
 | `RATE_LIMIT_PER_MIN` | `30` | AI requests per IP per minute |
 | `MOCK` | — | `1` = canned answers, no key needed |
 
+## Live
+
+- Web app: https://munshi-mocha.vercel.app (Vercel, free)
+- Render: one click with the `render.yaml` Blueprint (Dashboard → New → Blueprint → this repo, paste `ANTHROPIC_API_KEY`)
+
+## AI
+
+Claude (`claude-opus-5-5`, low effort) turns typed or spoken text and bill / khata photos into ledger actions via structured outputs, with a server-side refusal fallback. Voice is transcribed on the device (Android speech recognizer in the Flutter app, the browser's speech recognition on the web) in the chosen language, because the Claude API takes text and images, not audio. Set `GEMINI_API_KEY` as well to accept raw audio uploads.
+
 ## Deploy anywhere
 
 It is one stateless Docker image with a health check at `/api/health`.
+
+**Vercel (free)**
+
+```bash
+npx vercel@latest link --project munshi
+npx vercel@latest env add ANTHROPIC_API_KEY production
+npx vercel@latest env add AUTH_SECRET production
+npx vercel@latest deploy --prod
+```
 
 **Google Cloud Run**
 

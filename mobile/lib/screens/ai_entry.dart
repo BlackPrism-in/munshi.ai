@@ -1,11 +1,9 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:record/record.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 
 import '../api.dart';
 import '../i18n.dart';
@@ -20,14 +18,12 @@ Map<String, dynamic> _context(String? currentParty) => {
       'current_party': ?currentParty,
     };
 
-/// Voice entry: record -> Gemini -> confirm.
+/// Voice entry: Android speech recognition (chosen language) -> AI -> confirm.
 Future<void> voiceEntry(BuildContext context, {String? party}) async {
-  final path = await showModalBottomSheet<String>(
-      context: context, isDismissible: false, enableDrag: false, builder: (_) => _RecordSheet());
-  if (path == null || !context.mounted) return;
-  final bytes = await File(path).readAsBytes();
-  if (!context.mounted) return;
-  await _run(context, {'audio': {'mimeType': 'audio/wav', 'data': base64Encode(bytes)}}, 'voice', party);
+  final text = await showModalBottomSheet<String>(
+      context: context, isDismissible: false, enableDrag: false, builder: (_) => const _ListenSheet());
+  if (text == null || text.trim().isEmpty || !context.mounted) return;
+  await _run(context, {'text': text, 'source': 'voice'}, 'voice', party);
 }
 
 /// Photo entry: supplier bill or paper khata page.
@@ -97,17 +93,17 @@ Future<void> _run(BuildContext context, Map<String, dynamic> body, String source
   _tts.stop();
 }
 
-class _RecordSheet extends StatefulWidget {
-  _RecordSheet();
+class _ListenSheet extends StatefulWidget {
+  const _ListenSheet();
   @override
-  State<_RecordSheet> createState() => _RecordSheetState();
+  State<_ListenSheet> createState() => _ListenSheetState();
 }
 
-class _RecordSheetState extends State<_RecordSheet> {
-  final _rec = AudioRecorder();
+class _ListenSheetState extends State<_ListenSheet> {
+  final _stt = SpeechToText();
+  String _heard = '';
   String? _error;
   bool _on = false;
-  final _sw = Stopwatch();
 
   @override
   void initState() {
@@ -116,32 +112,38 @@ class _RecordSheetState extends State<_RecordSheet> {
   }
 
   Future<void> _start() async {
-    if (!await _rec.hasPermission()) return setState(() => _error = 'Mic ki permission chahiye.');
-    final dir = await getTemporaryDirectory();
-    await _rec.start(RecordConfig(encoder: AudioEncoder.wav, sampleRate: 16000, numChannels: 1),
-        path: '${dir.path}/munshi_${DateTime.now().millisecondsSinceEpoch}.wav');
-    _sw.start();
-    setState(() => _on = true);
-    _tick();
+    final ok = await _stt.initialize(onError: (e) {
+      if (mounted && _heard.isEmpty) setState(() { _on = false; _error = 'Awaaz samajh nahi aayi. Dobara bolo.'; });
+    });
+    if (!ok) return setState(() => _error = 'Mic ki permission chahiye.');
+    final want = (ttsCodes[lang] ?? 'hi-IN').replaceAll('-', '_');
+    final locales = await _stt.locales();
+    final localeId = locales.any((l) => l.localeId == want) ? want : locales.any((l) => l.localeId == 'hi_IN') ? 'hi_IN' : null;
+    await _stt.listen(
+      localeId: localeId,
+      listenOptions: SpeechListenOptions(partialResults: true, cancelOnError: false, listenMode: ListenMode.dictation),
+      pauseFor: const Duration(seconds: 4),
+      listenFor: const Duration(seconds: 45),
+      onResult: (r) {
+        if (!mounted) return;
+        setState(() => _heard = r.recognizedWords);
+        if (r.finalResult && _heard.isNotEmpty) _done();
+      },
+    );
+    if (mounted) setState(() => _on = true);
   }
 
-  void _tick() async {
-    while (mounted && _on) {
-      await Future.delayed(Duration(milliseconds: 200));
-      if (mounted) setState(() {});
-    }
-  }
-
-  Future<void> _stop() async {
-    final path = await _rec.stop();
-    _on = false;
-    if (mounted) Navigator.pop(context, path);
+  bool _closed = false;
+  Future<void> _done() async {
+    if (_closed) return;
+    _closed = true;
+    await _stt.stop();
+    if (mounted) Navigator.pop(context, _heard);
   }
 
   @override
   void dispose() {
-    _on = false;
-    _rec.dispose();
+    _stt.cancel();
     super.dispose();
   }
 
@@ -149,19 +151,20 @@ class _RecordSheetState extends State<_RecordSheet> {
   Widget build(BuildContext context) {
     return SafeArea(
       child: Padding(
-        padding: EdgeInsets.all(24),
+        padding: const EdgeInsets.all(24),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(tr(_error ?? (_on ? 'Sun raha hoon… boliye' : 'Mic chalu ho raha hai…')), style: Theme.of(context).textTheme.titleMedium),
-          SizedBox(height: 6),
-          Text(tr('Jaise: “Sharma ji ko 20 kilo atta udhaar, 1150, kal tak”'), textAlign: TextAlign.center),
-          SizedBox(height: 20),
+          const SizedBox(height: 6),
+          Text(_heard.isEmpty ? tr('Jaise: “Sharma ji ko 20 kilo atta udhaar, 1150, kal tak”') : '“$_heard”',
+              textAlign: TextAlign.center, style: TextStyle(fontSize: _heard.isEmpty ? 14 : 18, fontWeight: _heard.isEmpty ? null : FontWeight.w600)),
+          const SizedBox(height: 20),
           GestureDetector(
-            onTap: _on ? _stop : null,
-            child: CircleAvatar(radius: 44, backgroundColor: _on ? red : Colors.grey, child: Icon(Icons.stop_rounded, size: 44, color: Colors.white)),
+            onTap: _on ? _done : () { setState(() => _error = null); _start(); },
+            child: CircleAvatar(radius: 44, backgroundColor: _on ? red : brand, child: Icon(_on ? Icons.stop_rounded : Icons.mic, size: 44, color: Colors.white)),
           ),
-          SizedBox(height: 10),
-          Text(_on ? '${(_sw.elapsedMilliseconds / 1000).toStringAsFixed(1)} s · ${tr('bolne ke baad dabao')}' : ''),
-          TextButton(onPressed: () { _rec.cancel(); Navigator.pop(context); }, child: Text(tr('Cancel'))),
+          const SizedBox(height: 10),
+          Text(_on ? tr('bolne ke baad dabao') : ''),
+          TextButton(onPressed: () { _closed = true; _stt.cancel(); Navigator.pop(context); }, child: Text(tr('Cancel'))),
         ]),
       ),
     );

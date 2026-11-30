@@ -1,5 +1,7 @@
-// Munshi server: serves the PWA and turns voice / photos / text into ledger actions with Gemini.
+// Munshi server: serves the PWA and turns voice transcripts / photos / text into ledger actions with Claude
+// (or Gemini). Stateless: runs on Render, Vercel, Cloud Run or any Docker host.
 import express from "express";
+import Anthropic from "@anthropic-ai/sdk";
 import { GoogleGenAI, Type } from "@google/genai";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -14,10 +16,20 @@ const MODEL = MODELS[0];
 const PER_MODEL_TIMEOUT_MS = Number(process.env.PER_MODEL_TIMEOUT_MS || 12000);
 // Bookkeeping needs speed, not long reasoning: "low" by default; set GEMINI_THINKING="" to use the model default.
 const THINKING = process.env.GEMINI_THINKING ?? "low";
-const MOCK = process.env.MOCK === "1" || !process.env.GEMINI_API_KEY;
+const HAS_ANTHROPIC = !!process.env.ANTHROPIC_API_KEY;
+const HAS_GEMINI = !!process.env.GEMINI_API_KEY;
+// AI_PROVIDER=anthropic|gemini|mock; default: Claude when ANTHROPIC_API_KEY is set, else Gemini, else mock.
+const PROVIDER = process.env.MOCK === "1" ? "mock" : (process.env.AI_PROVIDER || (HAS_ANTHROPIC ? "anthropic" : HAS_GEMINI ? "gemini" : "mock"));
+const MOCK = PROVIDER === "mock";
 
 const AI_TIMEOUT_MS = Number(process.env.AI_TIMEOUT_MS || 30000);
-const ai = MOCK ? null : new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY, httpOptions: { timeout: AI_TIMEOUT_MS } });
+const ai = HAS_GEMINI ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY, httpOptions: { timeout: AI_TIMEOUT_MS } }) : null;
+// Claude: reads ANTHROPIC_API_KEY from the environment.
+const claude = HAS_ANTHROPIC ? new Anthropic({ timeout: AI_TIMEOUT_MS, maxRetries: 1 }) : null;
+const CLAUDE_MODEL = process.env.ANTHROPIC_MODEL || "claude-opus-5-5";
+// Bookkeeping entries are short and need speed: low effort by default (thinking can't be turned off on Opus 5.5).
+const CLAUDE_EFFORT = process.env.ANTHROPIC_EFFORT || "low";
+const ACTIVE_MODEL = PROVIDER === "anthropic" ? CLAUDE_MODEL : PROVIDER === "gemini" ? MODEL : "mock";
 
 const MAX_IMAGES = 6;
 const MAX_B64 = 8 * 1024 * 1024; // ~6 MB binary per audio/image part
@@ -112,11 +124,44 @@ const responseSchema = {
 
 const LANG_NAMES = { en: "English", hi: "Hindi in Devanagari script", bn: "Bengali in Bengali script", ne: "Nepali in Devanagari script", mr: "Marathi in Devanagari script" };
 
+const claudeSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["transcript", "readback", "answer", "actions"],
+  properties: {
+    transcript: { type: "string" },
+    readback: { type: "string" },
+    answer: { type: "string" },
+    actions: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["type", "party", "item", "qty", "unit", "amount", "due_date", "note", "confidence", "needs_review"],
+        properties: {
+          type: { type: "string", enum: ACTION_TYPES },
+          party: { type: "string" },
+          item: { type: "string" },
+          qty: { type: "number" },
+          unit: { type: "string" },
+          amount: { type: "number" },
+          due_date: { type: "string" },
+          note: { type: "string" },
+          confidence: { type: "number" },
+          needs_review: { type: "boolean" },
+        },
+      },
+    },
+  },
+};
+
 function systemPrompt(ctx, lang) {
   const today = new Date().toISOString().slice(0, 10);
   return `You are Munshi, a careful bookkeeper for a small Indian shop or distributor.
 Today is ${today}. The shopkeeper speaks Hindi, Hinglish, Bangla-mix, Nepali-mix or English, often with background noise, and may correct themselves mid-sentence ("nahi nahi, 15 kilo") - always use the corrected value.
-Turn the input (voice, photos, text) into ledger actions.
+Turn the input (voice transcript, photos, text) into ledger actions.
+Fields: party = customer/supplier name as commonly written ("Sharma ji"), reusing an existing name from the list below when it clearly matches; item = simple name ("atta", "Parle-G"); qty = quantity (update_stock: positive = received, negative = sold/used); unit = kg, litre, packet, piece, bag…; amount = rupees, exactly as spoken or printed, 0 if unknown; due_date = YYYY-MM-DD if a due date is said (kal = tomorrow), else ""; note = short note or ""; confidence = 0 to 1; needs_review = true when anything is ambiguous or unreadable; transcript = the input as heard ("" for photos only); answer = only for query_balance, else "".
+Voice input arrives as speech-to-text and can contain recognition mistakes (wrong spellings of names or numbers in words): use the most likely meaning and set needs_review when unsure.
 Rules:
 - add_credit with item + qty already reduces stock: NEVER add a separate update_stock for the same goods. Use update_stock only for stock movement with no customer (received, sold for cash, damaged).
 - Several items with ONE total amount = one add_credit per item, but the total goes on the FIRST item only; the other items get amount 0. Never repeat the same amount on several actions.
@@ -171,16 +216,22 @@ app.post("/api/parse", rateLimit, auth, async (req, res) => {
       await new Promise((r) => setTimeout(r, 600));
       return res.json({ ...mockResult(req.body), latency_ms: Date.now() - t0, model: "mock" });
     }
+    const system = systemPrompt(context, typeof req.body.lang === "string" ? req.body.lang : "");
+    const spoken = req.body.source === "voice";
+    let parsed, used;
+    if (PROVIDER === "anthropic" && !audio) {
+      ({ parsed, used } = await parseWithClaude({ text, images, system, spoken }));
+    } else {
+      if (!ai) return res.status(400).json({ error: "Voice ke liye phone ki speech recognition use karein (audio upload band hai)." });
     const parts = [];
-    if (text.trim()) parts.push({ text: `Typed input: ${text}` });
+    if (text.trim()) parts.push({ text: `${spoken ? "Spoken input (speech-to-text)" : "Typed input"}: ${text}` });
     if (audio?.data) parts.push({ inlineData: { mimeType: audio.mimeType || "audio/wav", data: audio.data } });
     for (const img of images.slice(0, 6)) {
       parts.push({ inlineData: { mimeType: img.mimeType || "image/jpeg", data: img.data } });
     }
     if (!text.trim()) parts.push({ text: audio && images.length ? "Use the voice instruction together with the photo(s)." : audio ? "Process this voice entry." : "Process these photo(s)." });
 
-    const system = systemPrompt(context, typeof req.body.lang === "string" ? req.body.lang : "");
-    let parsed, used, lastErr;
+    let lastErr;
     // Each model gets one retry after a short pause when Google rate-limits (429).
     const attempts = MODELS.flatMap((m, i) => (i === 0 ? [m, m] : [m]));
     for (const [i, model] of attempts.entries()) {
@@ -208,6 +259,7 @@ app.post("/api/parse", rateLimit, auth, async (req, res) => {
       }
     }
     if (!parsed) throw lastErr;
+    }
     if (!Array.isArray(parsed.actions)) parsed.actions = [];
     // Guard: a credit sale already moves stock, so drop a duplicate stock-out for the same party + item.
     const credited = new Set(parsed.actions.filter((a) => a.type === "add_credit" && a.item)
@@ -231,6 +283,41 @@ app.post("/api/parse", rateLimit, auth, async (req, res) => {
   }
 });
 
+// ---------- Claude ----------
+async function parseWithClaude({ text, images, system, spoken }) {
+  const content = [];
+  for (const img of images.slice(0, MAX_IMAGES)) {
+    content.push({ type: "image", source: { type: "base64", media_type: img.mimeType || "image/jpeg", data: img.data } });
+  }
+  content.push({
+    type: "text",
+    text: text.trim()
+      ? `${spoken ? "Spoken input (speech-to-text)" : "Typed input"}: ${text}${images.length ? "\nUse it together with the photo(s)." : ""}`
+      : "Process these photo(s).",
+  });
+  const request = {
+    model: CLAUDE_MODEL,
+    max_tokens: 8000,
+    system,
+    output_config: { effort: CLAUDE_EFFORT, format: { type: "json_schema", schema: claudeSchema } },
+    messages: [{ role: "user", content }],
+  };
+  let msg;
+  try {
+    // Server-side refusal fallback (beta): a declined request is re-run on a fallback model in the same call.
+    msg = await claude.beta.messages.create({ ...request, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" });
+  } catch (err) {
+    if (!(err instanceof Anthropic.BadRequestError)) throw err;
+    log("warn", "claude beta request rejected, retrying without fallbacks", { err: String(err.message).slice(0, 200) });
+    msg = await claude.messages.create(request);
+  }
+  if (msg.stop_reason === "refusal") throw new Error(`Claude declined (${msg.stop_details?.category ?? "unknown"})`);
+  if (msg.stop_reason === "max_tokens") throw new Error("Claude response cut off");
+  const block = msg.content.find((b) => b.type === "text");
+  if (!block) throw new Error("Claude returned no text");
+  return { parsed: JSON.parse(block.text), used: msg.model };
+}
+
 // ---------- WhatsApp OTP login (same design as PrismGo) ----------
 // Codes are 6 digits, HMAC-hashed, valid OTP_TTL_SECONDS, max 5 tries, max 3 codes per 10 minutes per phone.
 // Delivery: WhatsApp Cloud API authentication template when WHATSAPP_PHONE_NUMBER_ID + WHATSAPP_ACCESS_TOKEN
@@ -243,22 +330,27 @@ const EXPOSE_CODE = !IS_PROD || process.env.OTP_EXPOSE_CODE === "true";
 const WA_ID = process.env.WHATSAPP_PHONE_NUMBER_ID, WA_TOKEN = process.env.WHATSAPP_ACCESS_TOKEN;
 const WA_TEMPLATE = process.env.WHATSAPP_OTP_TEMPLATE || "login_code";
 const AUTH_REQUIRED = process.env.AUTH_REQUIRED === "1";
-const otps = new Map(); // phone -> { hash, exp, attempts, issued: [timestamps] }
-setInterval(() => { const now = Date.now(); for (const [k, v] of otps) if (v.exp < now && v.issued.every((t) => now - t > 600000)) otps.delete(k); }, 60000).unref();
+// Stateless: the code's hash travels to the app inside a signed challenge, so any server instance (serverless
+// included) can verify it. Per-phone and per-challenge counters below are best-effort per instance.
+const issuedAt = new Map(); // phone -> [timestamps]
+const tries = new Map(); // challenge signature -> wrong attempts
+setInterval(() => { issuedAt.clear(); tries.clear(); }, 600000).unref();
 
 const hmac = (s) => crypto.createHmac("sha256", AUTH_SECRET).update(s).digest("hex");
 const normPhone = (p) => { const d = String(p || "").replace(/\D/g, ""); return d.length === 10 ? "+91" + d : d.length === 12 && d.startsWith("91") ? "+" + d : null; };
 const b64u = (s) => Buffer.from(s).toString("base64url");
-function signToken(phone) {
-  const body = b64u(JSON.stringify({ sub: phone, exp: Date.now() + 30 * 864e5 }));
+function sign(payload) {
+  const body = b64u(JSON.stringify(payload));
   return `${body}.${hmac(body)}`;
 }
-function readToken(tok) {
+function unsign(tok) {
   const [body, sig] = String(tok || "").split(".");
   if (!body || !sig || sig.length !== 64) return null;
   if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(hmac(body)))) return null;
   try { const p = JSON.parse(Buffer.from(body, "base64url").toString()); return p.exp > Date.now() ? p : null; } catch { return null; }
 }
+const signToken = (phone) => sign({ t: "session", sub: phone, exp: Date.now() + 30 * 864e5 });
+const readToken = (tok) => { const p = unsign(tok); return p?.t === "session" ? p : null; };
 async function sendWhatsAppCode(phone, code) {
   const r = await fetch(`https://graph.facebook.com/v21.0/${WA_ID}/messages`, {
     method: "POST",
@@ -278,11 +370,11 @@ app.post("/api/auth/otp/request", rateLimit, async (req, res) => {
   const phone = normPhone(req.body?.phone);
   if (!phone) return res.status(400).json({ error: "10 digit mobile number daaliye." });
   const now = Date.now();
-  const prev = otps.get(phone);
-  const issued = (prev?.issued || []).filter((t) => now - t < 600000);
+  const issued = (issuedAt.get(phone) || []).filter((t) => now - t < 600000);
   if (issued.length >= 3) return res.status(429).json({ error: "Bahut zyada code maange. Thodi der baad try karein." });
+  issuedAt.set(phone, [...issued, now]);
   const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
-  otps.set(phone, { hash: hmac(phone + ":" + code), exp: now + OTP_TTL_MS, attempts: 0, issued: [...issued, now] });
+  const challenge = sign({ t: "otp", p: phone, h: hmac(phone + ":" + code), exp: now + OTP_TTL_MS });
   let channel = "console";
   if (WA_ID && WA_TOKEN) {
     try { await sendWhatsAppCode(phone, code); channel = "whatsapp"; }
@@ -290,17 +382,19 @@ app.post("/api/auth/otp/request", rateLimit, async (req, res) => {
   }
   if (channel === "console") log("info", "otp (console)", { phone: phone.slice(0, 5) + "*****" + phone.slice(-2), ...(EXPOSE_CODE ? { code } : {}) });
   if (channel === "console" && !EXPOSE_CODE) return res.status(503).json({ error: "WhatsApp abhi band hai. Thodi der baad try karein." });
-  res.json({ sent: channel, phone, ...(channel === "console" && EXPOSE_CODE ? { devCode: code } : {}) });
+  res.json({ sent: channel, phone, challenge, ...(channel === "console" && EXPOSE_CODE ? { devCode: code } : {}) });
 });
 
 app.post("/api/auth/otp/verify", rateLimit, (req, res) => {
   const phone = normPhone(req.body?.phone);
   const code = String(req.body?.code || "").replace(/\D/g, "");
-  const o = phone && otps.get(phone);
-  if (!o || o.exp < Date.now() || o.attempts >= 5) return res.status(401).json({ error: "Code expire ho gaya. Naya code maangiye." });
-  const ok = code.length === 6 && crypto.timingSafeEqual(Buffer.from(o.hash), Buffer.from(hmac(phone + ":" + code)));
-  if (!ok) { o.attempts++; return res.status(401).json({ error: `Galat code. ${5 - o.attempts} try bache.` }); }
-  otps.delete(phone);
+  const ch = String(req.body?.challenge || "");
+  const o = unsign(ch);
+  const n = tries.get(ch) || 0;
+  if (!phone || !o || o.t !== "otp" || o.p !== phone || n >= 5) return res.status(401).json({ error: "Code expire ho gaya. Naya code maangiye." });
+  const ok = code.length === 6 && crypto.timingSafeEqual(Buffer.from(o.h), Buffer.from(hmac(phone + ":" + code)));
+  if (!ok) { tries.set(ch, n + 1); return res.status(401).json({ error: `Galat code. ${4 - n} try bache.` }); }
+  tries.set(ch, 5); // one-time use on this instance
   res.json({ token: signToken(phone), phone });
 });
 
@@ -311,7 +405,7 @@ function auth(req, res, next) {
   next();
 }
 
-app.get("/api/health", (_req, res) => res.json({ ok: true, mock: MOCK, model: MOCK ? "mock" : MODEL }));
+app.get("/api/health", (_req, res) => res.json({ ok: true, provider: PROVIDER, mock: MOCK, model: ACTIVE_MODEL, audio_upload: !!ai }));
 
 // Body too large / bad JSON -> clean JSON error.
 app.use((err, _req, res, _next) => {
@@ -320,13 +414,18 @@ app.use((err, _req, res, _next) => {
   res.status(status).json({ error: status === 413 ? "Upload too large." : "Bad request." });
 });
 
-const server = app.listen(PORT, () => {
-  log("info", `Munshi listening on :${PORT}`, { mode: MOCK ? "mock" : "gemini", model: MOCK ? "mock" : MODEL });
-});
-for (const sig of ["SIGTERM", "SIGINT"]) {
-  process.on(sig, () => {
-    log("info", `${sig} received, shutting down`);
-    server.close(() => process.exit(0));
-    setTimeout(() => process.exit(1), 10_000).unref();
+// Vercel imports the app as a function; everywhere else it listens on PORT.
+if (!process.env.VERCEL) {
+  const server = app.listen(PORT, () => {
+    log("info", `Munshi listening on :${PORT}`, { provider: PROVIDER, model: ACTIVE_MODEL });
   });
+  for (const sig of ["SIGTERM", "SIGINT"]) {
+    process.on(sig, () => {
+      log("info", `${sig} received, shutting down`);
+      server.close(() => process.exit(0));
+      setTimeout(() => process.exit(1), 10_000).unref();
+    });
+  }
 }
+
+export default app;

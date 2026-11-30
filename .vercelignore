@@ -1,0 +1,7 @@
+mobile
+node_modules
+.env
+.claude
+Dockerfile
+.env.local
+.vercel

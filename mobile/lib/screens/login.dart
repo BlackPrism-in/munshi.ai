@@ -15,7 +15,7 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _phone = TextEditingController();
   final _code = TextEditingController();
-  String? _sentTo, _devCode, _error;
+  String? _sentTo, _devCode, _error, _challenge;
   bool _busy = false;
 
   Future<void> _send() async {
@@ -24,7 +24,7 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() { _busy = true; _error = null; });
     try {
       final r = await Api.requestOtp(digits);
-      setState(() { _sentTo = r['phone']; _devCode = r['devCode']; _code.clear(); });
+      setState(() { _sentTo = r['phone']; _devCode = r['devCode']; _challenge = r['challenge']; _code.clear(); });
     } on ApiError catch (e) {
       setState(() => _error = e.message);
     } finally {
@@ -35,7 +35,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _verify() async {
     setState(() { _busy = true; _error = null; });
     try {
-      final r = await Api.verifyOtp(_sentTo!, _code.text);
+      final r = await Api.verifyOtp(_sentTo!, _code.text, _challenge);
       Api.token = r['token'];
       await store.setSession(r['token'], r['phone']);
     } on ApiError catch (e) {

@@ -42,7 +42,7 @@ class Api {
   }
 
   static Future<Map<String, dynamic>> requestOtp(String phone) => post('/api/auth/otp/request', {'phone': phone});
-  static Future<Map<String, dynamic>> verifyOtp(String phone, String code) =>
-      post('/api/auth/otp/verify', {'phone': phone, 'code': code});
+  static Future<Map<String, dynamic>> verifyOtp(String phone, String code, String? challenge) =>
+      post('/api/auth/otp/verify', {'phone': phone, 'code': code, 'challenge': challenge});
   static Future<Map<String, dynamic>> parse(Map<String, dynamic> body) => post('/api/parse', body);
 }

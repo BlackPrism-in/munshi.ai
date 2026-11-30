@@ -160,3 +160,5 @@ vite.config.ts.timestamp-*
 .env
 .DS_Store
 .claude/
+.vercel
+.env*
