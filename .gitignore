@@ -162,3 +162,4 @@ vite.config.ts.timestamp-*
 .claude/
 .vercel
 .env*
+Munshi.apk

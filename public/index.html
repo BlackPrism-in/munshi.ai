@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <header class="top">
@@ -17,7 +17,7 @@
       <img src="icon.svg" alt="" width="32" height="32">
       <div>
         <h1 id="shop-title">Munshi</h1>
-        <p class="tag" id="shop-sub">Bolo ya photo lo — khata ho gaya</p>
+        <p class="tag" id="shop-sub">Aapki awaaz, aapka hisaab</p>
       </div>
     </div>
     <div class="totals">
@@ -27,7 +27,8 @@
   </header>
 
   <nav class="tabs" role="tablist">
-    <button role="tab" data-tab="khata" class="active">Khata</button>
+    <button role="tab" data-tab="dash" class="active">Dashboard</button>
+    <button role="tab" data-tab="khata">Khata</button>
     <button role="tab" data-tab="stock">Stock</button>
     <button role="tab" data-tab="reports">Reports</button>
     <button role="tab" data-tab="test">Test</button>
@@ -36,7 +37,43 @@
 
   <main>
     <!-- KHATA -->
-    <section id="tab-khata" class="tab active">
+    <section id="tab-dash" class="tab active">
+      <div class="hero card">
+        <div class="hero-cell"><span class="lbl">Aapko milenge</span><strong id="d-recv" class="recv">₹0</strong><span class="muted small">You will get</span></div>
+        <div class="hero-cell"><span class="lbl">Aapko dene hain</span><strong id="d-pay" class="pay">₹0</strong><span class="muted small">You will give</span></div>
+        <button class="ghost" id="d-report">Report dekho →</button>
+      </div>
+      <div class="quick">
+        <button class="q primary-q" data-q="voice"><span class="qi">🎙️</span><span>Bolo</span></button>
+        <button class="q" data-q="bill"><span class="qi">🧾</span><span>Bill photo</span></button>
+        <button class="q" data-q="khata"><span class="qi">📒</span><span>Khata photo</span></button>
+        <button class="q" data-q="type"><span class="qi">⌨️</span><span>Type</span></button>
+      </div>
+      <div class="kpis" id="d-kpis"></div>
+      <div class="dash-grid">
+        <div class="card">
+          <h3>Pichhle 7 din</h3>
+          <div class="bars" id="d-bars"></div>
+          <div class="legend"><span><i class="lg gave"></i>Udhaar diya</span><span><i class="lg got"></i>Paise mile</span></div>
+        </div>
+        <div class="card">
+          <h3>Due nikal gaya</h3>
+          <ul id="d-overdue" class="list compact"></ul>
+          <p id="d-overdue-empty" class="muted small">Koi overdue nahi.</p>
+        </div>
+        <div class="card">
+          <h3>Haal ki entries</h3>
+          <ul id="d-recent" class="list compact"></ul>
+          <p id="d-recent-empty" class="muted small">Koi entry nahi.</p>
+        </div>
+        <div class="card">
+          <h3>Sabse zyada baaki</h3>
+          <ul id="d-top" class="list compact"></ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-khata" class="tab">
       <div class="seg" role="group" aria-label="Customers or suppliers">
         <button class="active" data-kind="customer">Grahak <span id="n-customer" class="count">0</span></button>
         <button data-kind="supplier">Supplier <span id="n-supplier" class="count">0</span></button>
@@ -228,7 +265,7 @@
   </footer>
 
   <script src="benchmark-script.js?v=3"></script>
-  <script src="i18n.js?v=1"></script>
-  <script src="app.js?v=6"></script>
+  <script src="i18n.js?v=2"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>

@@ -84,7 +84,7 @@
 
   window.I18N = { tr, setLang, get lang() { return lang; }, get tts() { return tts[lang] || "hi-IN"; }, get langs() { return langs; } };
 
-  fetch("i18n.json?v=1").then((r) => r.json()).then((j) => {
+  fetch("i18n.json?v=2").then((r) => r.json()).then((j) => {
     dict = j.strings || {}; langs = j.langs || langs; tts = j.tts || {};
     const sel = document.getElementById("lang-select");
     if (sel) {

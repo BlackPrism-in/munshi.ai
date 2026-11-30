@@ -195,3 +195,44 @@ body.pv-open .dock { display: none; }
 .ob-next { background: #fff; color: var(--brand); border: 0; border-radius: 12px; padding: 14px 28px; font-weight: 700; font-size: 1rem; cursor: pointer; }
 .ob-skip { background: none; border: 0; color: rgba(255,255,255,.8); cursor: pointer; font-size: 1rem; }
 @media (prefers-color-scheme: dark) { .ob-icon { background: #e8ece9; } .ob-langs button.on, .ob-next { color: #0f5132; } }
+
+/* ---- v4: dashboard + desktop (Tally / Khatabook-desktop style) ---- */
+.hero { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: center; margin-bottom: 12px; }
+.hero-cell { display: grid; gap: 2px; }
+.hero-cell strong { font-size: 1.8rem; }
+.hero-cell .lbl { font-weight: 600; }
+.quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+.q { display: grid; justify-items: center; gap: 4px; padding: 14px 6px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); cursor: pointer; font-weight: 600; box-shadow: var(--shadow); }
+.q .qi { font-size: 1.6rem; }
+.q.primary-q { background: var(--brand); color: #fff; border-color: var(--brand); }
+.dash-grid { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 12px; }
+.dash-grid h3 { margin: 0 0 8px; }
+.bars { display: flex; align-items: flex-end; justify-content: space-between; height: 150px; gap: 6px; padding-top: 8px; }
+.bar-day { flex: 1; display: grid; justify-items: center; align-content: end; gap: 4px; height: 100%; }
+.bar-pair { display: flex; align-items: flex-end; gap: 3px; height: 120px; }
+.bar { width: 12px; border-radius: 4px 4px 0 0; }
+.bar.gave, .lg.gave { background: color-mix(in srgb, var(--recv) 75%, transparent); }
+.bar.got, .lg.got { background: color-mix(in srgb, var(--pay) 75%, transparent); }
+.bar-lbl { font-size: .72rem; color: var(--muted); white-space: nowrap; }
+.legend { display: flex; gap: 14px; font-size: .8rem; color: var(--muted); margin-top: 6px; }
+.lg { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; }
+@media (max-width: 520px) { .hero { grid-template-columns: 1fr 1fr; } .hero #d-report { grid-column: 1 / -1; } .hero-cell strong { font-size: 1.4rem; } }
+
+@media (min-width: 960px) {
+  body { max-width: none; padding-left: 232px; padding-bottom: 150px; }
+  .tabs { position: fixed; left: 0; top: 0; bottom: 0; width: 232px; flex-direction: column; gap: 2px; padding: 76px 12px 12px;
+    border-bottom: 0; border-right: 1px solid var(--line); background: var(--card); z-index: 4; }
+  .tabs::before { content: "Munshi"; position: absolute; top: 22px; left: 22px; font-weight: 800; font-size: 1.3rem; color: var(--brand); }
+  .tabs button { text-align: left; border-bottom: 0; border-radius: 10px; padding: 11px 14px; font-size: .98rem; }
+  .tabs button.active { background: color-mix(in srgb, var(--brand) 12%, transparent); color: var(--brand); }
+  .top, main { max-width: 1180px; margin: 0 auto; }
+  main { padding: 12px 24px; }
+  .dash-grid { grid-template-columns: 1fr 1fr; }
+  .dock { left: 232px; }
+  /* Ledger opens as a side panel next to the list, like Khatabook desktop */
+  .party-view { left: auto; right: 0; width: min(560px, 46vw); max-width: none; margin: 0; border-left: 1px solid var(--line); box-shadow: -8px 0 24px rgba(0,0,0,.12); padding-bottom: 170px; }
+  .pv-form { left: auto; right: 0; width: min(560px, 46vw); max-width: none; margin: 0; }
+  body.pv-open { overflow: auto; }
+  body.pv-open .dock { display: block; right: min(560px, 46vw); }
+}
+@media print { .tabs, .quick, .hero { display: none !important; } body { padding-left: 0; } }

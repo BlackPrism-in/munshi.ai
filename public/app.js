@@ -117,7 +117,7 @@
     $("#tot-recv").textContent = fmt(recv);
     $("#tot-pay").textContent = fmt(pay);
     $("#shop-title").textContent = db.shop.name || "Munshi";
-    $("#shop-sub").textContent = db.shop.name ? "Munshi · AI khata" : "Bolo ya photo lo — khata ho gaya";
+    $("#shop-sub").textContent = I18N.tr("Aapki awaaz, aapka hisaab");
 
     const all = Object.entries(db.parties);
     $("#n-customer").textContent = all.filter(([, p]) => p.kind !== "supplier").length;
@@ -155,8 +155,47 @@
 
     $("#s-name").value = db.shop.name; $("#s-owner").value = db.shop.owner; $("#s-phone").value = db.shop.phone;
     renderReports();
+    renderDashboard();
     renderBench();
     if (openParty) renderParty();
+  }
+
+  function renderDashboard() {
+    const entries = Object.values(db.parties).flatMap((p) => p.entries.map((e) => ({ ...e, kind: p.kind, party: p.name })));
+    const cust = entries.filter((e) => e.kind !== "supplier");
+    const sum = (arr) => arr.reduce((s, e) => s + e.amount, 0);
+    let recv = 0, pay = 0;
+    for (const p of Object.values(db.parties)) { if (p.balance > 0) recv += p.balance; else pay -= p.balance; }
+    $("#d-recv").textContent = fmt(recv);
+    $("#d-pay").textContent = fmt(pay);
+    const t0 = startOfDay(), m0 = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
+    const overdue = Object.values(db.parties).filter(isOverdue);
+    const kp = [
+      ["Aaj udhaar diya", fmt(sum(cust.filter((e) => e.t >= t0 && e.delta > 0 && e.type !== "import_khata"))), "recv"],
+      ["Aaj paise mile", fmt(sum(cust.filter((e) => e.t >= t0 && e.delta < 0))), "pay"],
+      ["Is mahine mile", fmt(sum(cust.filter((e) => e.t >= m0 && e.delta < 0))), "pay"],
+      ["Overdue grahak", String(overdue.length), overdue.length ? "recv" : ""],
+    ];
+    $("#d-kpis").innerHTML = kp.map(([l, v, c]) => `<div class="kpi"><span class="lbl">${l}</span><strong class="${c}">${v}</strong></div>`).join("");
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      const a = t0 - i * DAY, b = a + DAY, d = cust.filter((e) => e.t >= a && e.t < b);
+      days.push({ label: i === 0 ? "Aaj" : dateStr(a), gave: sum(d.filter((e) => e.delta > 0 && e.type !== "import_khata")), got: sum(d.filter((e) => e.delta < 0)) });
+    }
+    const max = Math.max(1, ...days.map((d) => Math.max(d.gave, d.got)));
+    const bars = $("#d-bars");
+    bars.innerHTML = days.map((d) => `<div class="bar-day"><div class="bar-pair"><div class="bar gave" title="${fmt(d.gave)}"></div><div class="bar got" title="${fmt(d.got)}"></div></div><span class="bar-lbl">${d.label}</span></div>`).join("");
+    [...bars.querySelectorAll(".bar-day")].forEach((el, i) => {
+      el.querySelector(".gave").style.height = Math.max(2, (days[i].gave / max) * 120) + "px";
+      el.querySelector(".got").style.height = Math.max(2, (days[i].got / max) * 120) + "px";
+    });
+    $("#d-overdue").innerHTML = overdue.slice(0, 6).map((p) => `<li class="party-row" data-k="${esc(keyOf(p.name))}"><div class="grow"><div class="party-name">${esc(p.name)}</div><div class="party-sub">${esc(I18N.tr("due"))} ${esc(fmtDue(dueOf(p)))}</div></div><span class="amt recv">${fmt(p.balance)}</span><a class="wa" target="_blank" rel="noopener" href="${waLink(p, waText(p))}">Remind</a></li>`).join("");
+    $("#d-overdue-empty").hidden = overdue.length > 0;
+    const recent = [...entries].sort((a, b) => b.t - a.t).slice(0, 6);
+    $("#d-recent").innerHTML = recent.map((e) => `<li class="party-row" data-k="${esc(keyOf(e.party))}"><div class="grow"><div class="party-name">${esc(e.party)}</div><div class="party-sub">${esc(LABEL[e.type] || e.type)} · ${dateStr(e.t)} · ${esc(e.source)}</div></div><span class="amt ${e.delta > 0 ? "recv" : "pay"}">${fmt(e.delta)}</span></li>`).join("");
+    $("#d-recent-empty").hidden = recent.length > 0;
+    const top = Object.entries(db.parties).filter(([, p]) => p.balance > 0).sort((a, b) => b[1].balance - a[1].balance).slice(0, 5);
+    $("#d-top").innerHTML = top.map(([k, p]) => `<li class="party-row" data-k="${esc(k)}"><span class="avatar">${esc(p.name.slice(0, 1).toUpperCase())}</span><div class="grow party-name">${esc(p.name)}</div><span class="amt recv">${fmt(p.balance)}</span></li>`).join("") || '<li class="muted">Koi baaki nahi.</li>';
   }
 
   function renderReports() {
@@ -272,6 +311,16 @@
   $("#party-list").addEventListener("click", openFromList);
   $("#party-list").addEventListener("keydown", (e) => { if (e.key === "Enter") openFromList(e); });
   $("#top-dues").addEventListener("click", openFromList);
+  ["#d-overdue", "#d-recent", "#d-top"].forEach((id) => $(id).addEventListener("click", openFromList));
+  $("#d-report").addEventListener("click", () => $$(".tabs button").find((b) => b.dataset.tab === "reports").click());
+  let photoHint = "";
+  $(".quick").addEventListener("click", (e) => {
+    const q = e.target.closest("[data-q]")?.dataset.q;
+    if (q === "voice") $("#mic").click();
+    else if (q === "type") { $("#text-form").hidden = false; $("#text-input").focus(); }
+    else if (q) { photoHint = q; $("#photo-input").click(); }
+  });
+  window.__munshiHint = () => { const h = photoHint; photoHint = ""; return h; };
   $("#overdue-list").addEventListener("click", openFromList);
   $("#search").addEventListener("input", render);
   $("#filter").addEventListener("change", render);
@@ -493,7 +542,9 @@
   async function submit({ audio, text = "", voice = false }) {
     mic.classList.add("busy");
     status("Munshi samajh raha hai…");
-    const source = [(audio || voice) && "voice", photos.length && "photo", text && !voice && "text"].filter(Boolean).join("+");
+    const hint = window.__munshiHint ? window.__munshiHint() : "";
+    if (!text && photos.length && hint) text = hint === "khata" ? "Yeh purane paper khate ka panna hai: har grahak ka baaki import karo." : "Yeh supplier ka bill hai.";
+    const source = [(audio || voice) && "voice", photos.length && "photo", text && !voice && !hint && "text"].filter(Boolean).join("+");
     try {
       const r = await fetch("api/parse", {
         method: "POST", headers: { "Content-Type": "application/json" },
