@@ -178,3 +178,20 @@ body.pv-open .dock { display: none; }
   .party-view { position: static; padding: 0; overflow: visible; }
   .card { box-shadow: none; }
 }
+
+/* ---- v3: onboarding + language ---- */
+.onboard { position: fixed; inset: 0; z-index: 50; background: var(--brand); color: #fff; display: flex; flex-direction: column; padding: 24px 20px calc(24px + env(safe-area-inset-bottom)); }
+.ob-body { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; max-width: 480px; margin: 0 auto; width: 100%; }
+.ob-icon { font-size: 64px; background: #fff; border-radius: 50%; width: 120px; height: 120px; display: grid; place-items: center; margin-bottom: 24px; }
+.onboard h2 { font-size: 1.6rem; margin: 0 0 12px; }
+.onboard p { font-size: 1.05rem; opacity: .85; line-height: 1.5; }
+.ob-langs { display: grid; gap: 10px; width: 100%; margin-top: 8px; }
+.ob-langs button { padding: 14px 16px; border-radius: 14px; border: 0; font-size: 1.2rem; font-weight: 700; text-align: left; background: rgba(255,255,255,.14); color: #fff; cursor: pointer; }
+.ob-langs button.on { background: #fff; color: var(--brand); }
+.ob-dots { display: flex; justify-content: center; gap: 6px; margin: 16px 0; }
+.ob-dots i { width: 8px; height: 8px; border-radius: 8px; background: rgba(255,255,255,.4); }
+.ob-dots i.on { width: 22px; background: #fff; }
+.ob-foot { display: flex; justify-content: space-between; align-items: center; max-width: 480px; margin: 0 auto; width: 100%; }
+.ob-next { background: #fff; color: var(--brand); border: 0; border-radius: 12px; padding: 14px 28px; font-weight: 700; font-size: 1rem; cursor: pointer; }
+.ob-skip { background: none; border: 0; color: rgba(255,255,255,.8); cursor: pointer; font-size: 1rem; }
+@media (prefers-color-scheme: dark) { .ob-icon { background: #e8ece9; } .ob-langs button.on, .ob-next { color: #0f5132; } }

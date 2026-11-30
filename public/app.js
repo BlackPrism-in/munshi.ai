@@ -94,9 +94,10 @@
     return p.balance > 0 ? ["lene hain", "recv"] : p.balance < 0 ? ["advance mila", "pay"] : ["hisaab saaf", ""];
   }
   function waText(p) {
-    const shop = db.shop.name || "aapki dukaan";
+    const shop = db.shop.name || I18N.tr("Munshi");
     const d = dueOf(p);
-    return `Namaste ${p.name} ji, ${shop} mein aapka ${fmt(p.balance)} baaki hai${d ? ` (due ${fmtDue(d)})` : ""}. Kripya jaldi jama karein. Dhanyavaad!${db.shop.phone ? " — " + db.shop.phone : ""}`;
+    return I18N.tr("reminder_msg").replace("{name}", p.name).replace("{shop}", shop).replace("{amount}", fmt(p.balance))
+      .replace("{due}", d ? ` (${I18N.tr("due")} ${fmtDue(d)})` : "") + (db.shop.phone ? " — " + db.shop.phone : "");
   }
   function waLink(p, text) {
     const num = String(p.phone || "").replace(/\D/g, "");
@@ -239,7 +240,7 @@
   $("#pv-back").addEventListener("click", closeParty);
   $("#pv-entries").addEventListener("click", (e) => {
     const b = e.target.closest(".del");
-    if (b && confirm("Yeh entry delete karein? Balance aur stock wapas ho jayega.")) { deleteEntry(openParty, b.dataset.id); toast("Entry delete ho gayi"); }
+    if (b && confirm(I18N.tr("Entry delete karein?") + " " + I18N.tr("Balance aur stock wapas ho jayega."))) { deleteEntry(openParty, b.dataset.id); toast("Entry delete ho gayi"); }
   });
   $("#pv-phone").addEventListener("change", (e) => { db.parties[openParty].phone = e.target.value.trim(); save(); renderParty(); });
   $("#pv-share").addEventListener("click", async () => {
@@ -324,17 +325,18 @@
   // ---------- UI helpers ----------
   let toastTimer;
   function toast(msg) {
-    const t = $("#toast"); t.textContent = msg; t.hidden = false;
+    const t = $("#toast"); t.textContent = I18N.tr(msg); t.hidden = false;
     clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 3200);
   }
-  const status = (s) => ($("#status").textContent = s);
+  const status = (s) => ($("#status").textContent = I18N.tr(s));
   function speak(text) {
     if (!("speechSynthesis" in window) || !text) return;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     const voices = speechSynthesis.getVoices();
-    u.voice = voices.find((v) => v.lang === "hi-IN") || voices.find((v) => v.lang.startsWith("en-IN")) || null;
-    u.lang = u.voice?.lang || "hi-IN";
+    const want = I18N.tts;
+    u.voice = voices.find((v) => v.lang === want) || voices.find((v) => v.lang.startsWith(want.slice(0, 2))) || voices.find((v) => v.lang === "hi-IN") || null;
+    u.lang = u.voice?.lang || want;
     u.rate = 1.05;
     speechSynthesis.speak(u);
   }
@@ -454,7 +456,7 @@
     try {
       const r = await fetch("api/parse", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ audio, text, images: photos.map(({ mimeType, data }) => ({ mimeType, data })), context: context() }),
+        body: JSON.stringify({ lang: I18N.lang, audio, text, images: photos.map(({ mimeType, data }) => ({ mimeType, data })), context: context() }),
       });
       const out = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(out.error || "Server error");
@@ -617,5 +619,6 @@
   // ---------- Boot ----------
   if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => {};
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+  document.addEventListener("munshi:lang", render);
   benchShow(); render();
 })();

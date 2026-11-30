@@ -2,6 +2,7 @@
 import express from "express";
 import { GoogleGenAI, Type } from "@google/genai";
 import path from "node:path";
+import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -109,7 +110,9 @@ const responseSchema = {
   required: ["readback", "actions"],
 };
 
-function systemPrompt(ctx) {
+const LANG_NAMES = { en: "English", hi: "Hindi in Devanagari script", bn: "Bengali in Bengali script", ne: "Nepali in Devanagari script", mr: "Marathi in Devanagari script" };
+
+function systemPrompt(ctx, lang) {
   const today = new Date().toISOString().slice(0, 10);
   return `You are Munshi, a careful bookkeeper for a small Indian shop or distributor.
 Today is ${today}. The shopkeeper speaks Hindi, Hinglish, Bangla-mix, Nepali-mix or English, often with background noise, and may correct themselves mid-sentence ("nahi nahi, 15 kilo") - always use the corrected value.
@@ -125,7 +128,8 @@ Rules:
 - Never invent amounts, names or quantities. If missing or unclear, set needs_review=true and say what is unclear in readback.
 - Keep numbers exactly as spoken or printed. "dedh sau" = 150, "dhai hazaar" = 2500, "sava" = 1.25x.
 - A question like "Sharma ji ka kitna baaki hai?" = query_balance; answer it from context balances.
-- readback: one short sentence in the user's language mix, ending with a question like "sahi hai?".
+- readback: one short sentence ending with a confirmation question${LANG_NAMES[lang] ? `, written in ${LANG_NAMES[lang]} (the shopkeeper's chosen app language), whatever language they spoke in` : ' in the language mix the shopkeeper used, ending like "sahi hai?"'}. The answer field for questions uses the same language.
+- Keep party and item names as the shopkeeper said them; numbers stay as digits.
 ${ctx?.current_party ? `The shopkeeper is on the ledger page of "${String(ctx.current_party).slice(0, 60)}": if no name is said, the entry is for this party.\n` : ""}Existing customers/suppliers with balances (positive = they owe us, negative = we owe them):
 ${JSON.stringify(ctx?.parties || []).slice(0, 4000)}
 Existing stock items: ${JSON.stringify(ctx?.items || []).slice(0, 2000)}`;
@@ -157,7 +161,7 @@ function mockResult(body) {
   };
 }
 
-app.post("/api/parse", rateLimit, async (req, res) => {
+app.post("/api/parse", rateLimit, auth, async (req, res) => {
   const t0 = Date.now();
   const bad = validate(req.body);
   if (bad) return res.status(400).json({ error: bad });
@@ -175,7 +179,7 @@ app.post("/api/parse", rateLimit, async (req, res) => {
     }
     if (!text.trim()) parts.push({ text: audio && images.length ? "Use the voice instruction together with the photo(s)." : audio ? "Process this voice entry." : "Process these photo(s)." });
 
-    const system = systemPrompt(context);
+    const system = systemPrompt(context, typeof req.body.lang === "string" ? req.body.lang : "");
     let parsed, used, lastErr;
     // Each model gets one retry after a short pause when Google rate-limits (429).
     const attempts = MODELS.flatMap((m, i) => (i === 0 ? [m, m] : [m]));
@@ -226,6 +230,86 @@ app.post("/api/parse", rateLimit, async (req, res) => {
     res.status(502).json({ error: "Munshi could not understand that. Please try again." });
   }
 });
+
+// ---------- WhatsApp OTP login (same design as PrismGo) ----------
+// Codes are 6 digits, HMAC-hashed, valid OTP_TTL_SECONDS, max 5 tries, max 3 codes per 10 minutes per phone.
+// Delivery: WhatsApp Cloud API authentication template when WHATSAPP_PHONE_NUMBER_ID + WHATSAPP_ACCESS_TOKEN
+// are set; otherwise "console" (code logged, and returned to the app outside production for testing).
+const AUTH_SECRET = process.env.AUTH_SECRET || crypto.randomBytes(32).toString("hex");
+if (!process.env.AUTH_SECRET) log("warn", "AUTH_SECRET not set: sessions reset on restart");
+const OTP_TTL_MS = Number(process.env.OTP_TTL_SECONDS || 300) * 1000;
+const IS_PROD = process.env.NODE_ENV === "production";
+const EXPOSE_CODE = !IS_PROD || process.env.OTP_EXPOSE_CODE === "true";
+const WA_ID = process.env.WHATSAPP_PHONE_NUMBER_ID, WA_TOKEN = process.env.WHATSAPP_ACCESS_TOKEN;
+const WA_TEMPLATE = process.env.WHATSAPP_OTP_TEMPLATE || "login_code";
+const AUTH_REQUIRED = process.env.AUTH_REQUIRED === "1";
+const otps = new Map(); // phone -> { hash, exp, attempts, issued: [timestamps] }
+setInterval(() => { const now = Date.now(); for (const [k, v] of otps) if (v.exp < now && v.issued.every((t) => now - t > 600000)) otps.delete(k); }, 60000).unref();
+
+const hmac = (s) => crypto.createHmac("sha256", AUTH_SECRET).update(s).digest("hex");
+const normPhone = (p) => { const d = String(p || "").replace(/\D/g, ""); return d.length === 10 ? "+91" + d : d.length === 12 && d.startsWith("91") ? "+" + d : null; };
+const b64u = (s) => Buffer.from(s).toString("base64url");
+function signToken(phone) {
+  const body = b64u(JSON.stringify({ sub: phone, exp: Date.now() + 30 * 864e5 }));
+  return `${body}.${hmac(body)}`;
+}
+function readToken(tok) {
+  const [body, sig] = String(tok || "").split(".");
+  if (!body || !sig || sig.length !== 64) return null;
+  if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(hmac(body)))) return null;
+  try { const p = JSON.parse(Buffer.from(body, "base64url").toString()); return p.exp > Date.now() ? p : null; } catch { return null; }
+}
+async function sendWhatsAppCode(phone, code) {
+  const r = await fetch(`https://graph.facebook.com/v21.0/${WA_ID}/messages`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${WA_TOKEN}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      messaging_product: "whatsapp", to: phone.replace("+", ""), type: "template",
+      template: { name: WA_TEMPLATE, language: { code: "en" }, components: [
+        { type: "body", parameters: [{ type: "text", text: code }] },
+        { type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: code }] },
+      ] },
+    }),
+  });
+  if (!r.ok) throw new Error(`WhatsApp send failed: ${r.status} ${(await r.text()).slice(0, 200)}`);
+}
+
+app.post("/api/auth/otp/request", rateLimit, async (req, res) => {
+  const phone = normPhone(req.body?.phone);
+  if (!phone) return res.status(400).json({ error: "10 digit mobile number daaliye." });
+  const now = Date.now();
+  const prev = otps.get(phone);
+  const issued = (prev?.issued || []).filter((t) => now - t < 600000);
+  if (issued.length >= 3) return res.status(429).json({ error: "Bahut zyada code maange. Thodi der baad try karein." });
+  const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
+  otps.set(phone, { hash: hmac(phone + ":" + code), exp: now + OTP_TTL_MS, attempts: 0, issued: [...issued, now] });
+  let channel = "console";
+  if (WA_ID && WA_TOKEN) {
+    try { await sendWhatsAppCode(phone, code); channel = "whatsapp"; }
+    catch (e) { log("error", "whatsapp otp failed", { err: String(e.message).slice(0, 300) }); }
+  }
+  if (channel === "console") log("info", "otp (console)", { phone: phone.slice(0, 5) + "*****" + phone.slice(-2), ...(EXPOSE_CODE ? { code } : {}) });
+  if (channel === "console" && !EXPOSE_CODE) return res.status(503).json({ error: "WhatsApp abhi band hai. Thodi der baad try karein." });
+  res.json({ sent: channel, phone, ...(channel === "console" && EXPOSE_CODE ? { devCode: code } : {}) });
+});
+
+app.post("/api/auth/otp/verify", rateLimit, (req, res) => {
+  const phone = normPhone(req.body?.phone);
+  const code = String(req.body?.code || "").replace(/\D/g, "");
+  const o = phone && otps.get(phone);
+  if (!o || o.exp < Date.now() || o.attempts >= 5) return res.status(401).json({ error: "Code expire ho gaya. Naya code maangiye." });
+  const ok = code.length === 6 && crypto.timingSafeEqual(Buffer.from(o.hash), Buffer.from(hmac(phone + ":" + code)));
+  if (!ok) { o.attempts++; return res.status(401).json({ error: `Galat code. ${5 - o.attempts} try bache.` }); }
+  otps.delete(phone);
+  res.json({ token: signToken(phone), phone });
+});
+
+function auth(req, res, next) {
+  const tok = (req.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  req.user = readToken(tok);
+  if (AUTH_REQUIRED && !req.user) return res.status(401).json({ error: "Login karein." });
+  next();
+}
 
 app.get("/api/health", (_req, res) => res.json({ ok: true, mock: MOCK, model: MOCK ? "mock" : MODEL }));
 
