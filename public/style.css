@@ -236,3 +236,38 @@ body.pv-open .dock { display: none; }
   body.pv-open .dock { display: block; right: min(560px, 46vw); }
 }
 @media print { .tabs, .quick, .hero { display: none !important; } body { padding-left: 0; } }
+
+/* ---- v5: login, talk-back ---- */
+.login { position: fixed; inset: 0; z-index: 40; background: color-mix(in srgb, var(--brand) 92%, #000); display: grid; place-items: center; padding: 20px; }
+.login-card { background: var(--card); border-radius: 18px; padding: 28px 22px; max-width: 380px; width: 100%; display: grid; gap: 10px; justify-items: center; text-align: center; box-shadow: var(--shadow); }
+.login-card h2 { margin: 0; font-size: 1.6rem; color: var(--brand); }
+.consent { display: flex; gap: 8px; text-align: left; font-size: .82rem; color: var(--muted); }
+.consent input { width: auto; margin-top: 2px; }
+.google-btn { min-height: 44px; }
+.followup { background: color-mix(in srgb, var(--accent) 14%, transparent); border: 1px solid var(--accent); border-radius: 12px; padding: 10px 12px; margin: 0 0 10px; display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.followup .question { margin: 0; font-weight: 700; }
+#account-box a { color: var(--brand); }
+
+/* ---- v6: business profile, WhatsApp login ---- */
+.profile { z-index: 30; }
+.profile-body { display: grid; gap: 10px; max-width: 560px; border-radius: 18px; margin: auto; }
+.profile-body label { font-size: .85rem; color: var(--muted); display: grid; gap: 4px; }
+.pf-select { position: relative; }
+.pf-select-btn { width: 100%; display: flex; justify-content: space-between; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); cursor: pointer; text-align: left; }
+.pf-options { list-style: none; margin: 4px 0 0; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); box-shadow: var(--shadow); max-height: 280px; overflow: auto; }
+.pf-options li { display: grid; grid-template-columns: 28px auto 1fr; gap: 8px; align-items: center; padding: 10px; border-radius: 8px; cursor: pointer; font-size: .9rem; }
+.pf-options li:hover { background: color-mix(in srgb, var(--brand) 10%, transparent); }
+.pf-gst { border: 0; padding: 0; margin: 0; display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+.pf-gst legend { font-size: .9rem; margin-bottom: 4px; }
+.pf-gst label { display: flex; gap: 6px; align-items: center; color: var(--ink); }
+.pf-gst input { width: auto; }
+.pf-error { color: var(--danger); min-height: 1em; margin: 0; font-size: .88rem; }
+.banner { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; border-color: var(--accent); }
+.otp-form { width: 100%; display: grid; gap: 10px; text-align: left; }
+.otp-form label { font-size: .85rem; color: var(--muted); display: grid; gap: 4px; }
+.phone-row { display: flex; align-items: center; gap: 6px; }
+.phone-row span { font-weight: 700; color: var(--ink); }
+.wa-login { width: 100%; background: #25d366; color: #062b16; border: 0; border-radius: 99px; padding: 12px; font-weight: 700; cursor: pointer; }
+.otp-code { text-align: center; letter-spacing: 10px; font-size: 1.4rem; }
+.dev-code { background: #fff3cd; color: #1b1f1d; border-radius: 8px; padding: 8px 10px; margin: 0; }
+#otp-step-code .primary { width: 100%; }

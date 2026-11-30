@@ -1287,6 +1287,237 @@
       "bn": "মনে করান",
       "ne": "सम्झाउनुस्",
       "mr": "आठवण करा"
+    },
+    "Apne business ke baare mein bataiye": {
+      "en": "Tell us a little about your business",
+      "hi": "अपने बिज़नेस के बारे में बताइए",
+      "bn": "আপনার ব্যবসা সম্পর্কে বলুন",
+      "ne": "आफ्नो व्यवसायबारे भन्नुस्",
+      "mr": "तुमच्या व्यवसायाबद्दल सांगा"
+    },
+    "Isse reminder, bill aur report sahi banenge.": {
+      "en": "This makes your reminders, bills and reports correct.",
+      "hi": "इससे रिमाइंडर, बिल और रिपोर्ट सही बनेंगे।",
+      "bn": "এতে রিমাইন্ডার, বিল ও রিপোর্ট ঠিক হবে।",
+      "ne": "यसले रिमाइन्डर, बिल र रिपोर्ट सही बनाउँछ।",
+      "mr": "यामुळे रिमाइंडर, बिल आणि अहवाल बरोबर बनतील."
+    },
+    "Pehla naam": {
+      "en": "First name",
+      "hi": "पहला नाम",
+      "bn": "নামের প্রথম অংশ",
+      "ne": "पहिलो नाम",
+      "mr": "पहिले नाव"
+    },
+    "Aakhri naam": {
+      "en": "Last name",
+      "hi": "आख़िरी नाम",
+      "bn": "পদবি",
+      "ne": "थर",
+      "mr": "आडनाव"
+    },
+    "Business type": {
+      "en": "Business type",
+      "hi": "बिज़नेस का प्रकार",
+      "bn": "ব্যবসার ধরন",
+      "ne": "व्यवसायको प्रकार",
+      "mr": "व्यवसायाचा प्रकार"
+    },
+    "Business type chuniye": {
+      "en": "Select business type",
+      "hi": "बिज़नेस का प्रकार चुनिए",
+      "bn": "ব্যবসার ধরন বেছে নিন",
+      "ne": "व्यवसायको प्रकार छान्नुस्",
+      "mr": "व्यवसायाचा प्रकार निवडा"
+    },
+    "Kya aapka business GST registered hai?": {
+      "en": "Is your business GST registered?",
+      "hi": "क्या आपका बिज़नेस GST रजिस्टर्ड है?",
+      "bn": "আপনার ব্যবসা কি GST নিবন্ধিত?",
+      "ne": "के तपाईंको व्यवसाय GST दर्ता छ?",
+      "mr": "तुमचा व्यवसाय GST नोंदणीकृत आहे का?"
+    },
+    "Business ka naam": {
+      "en": "Name of your business",
+      "hi": "बिज़नेस का नाम",
+      "bn": "ব্যবসার নাম",
+      "ne": "व्यवसायको नाम",
+      "mr": "व्यवसायाचे नाव"
+    },
+    "Business ka naam likhiye.": {
+      "en": "Enter your business name.",
+      "hi": "बिज़नेस का नाम लिखिए।",
+      "bn": "ব্যবসার নাম লিখুন।",
+      "ne": "व्यवसायको नाम लेख्नुस्।",
+      "mr": "व्यवसायाचे नाव लिहा."
+    },
+    "GSTIN sahi nahi lag raha. 15 akshar check karein.": {
+      "en": "This GSTIN doesn't look right. Check the 15 characters.",
+      "hi": "GSTIN सही नहीं लग रहा। 15 अक्षर जाँचें।",
+      "bn": "GSTIN ঠিক মনে হচ্ছে না। ১৫টি অক্ষর মিলিয়ে দেখুন।",
+      "ne": "GSTIN मिलेन जस्तो छ। १५ अक्षर जाँच्नुस्।",
+      "mr": "GSTIN बरोबर वाटत नाही. १५ अक्षरे तपासा."
+    },
+    "Save karein aur aage badhein": {
+      "en": "Save & Continue",
+      "hi": "सेव करें और आगे बढ़ें",
+      "bn": "সেভ করে এগিয়ে যান",
+      "ne": "सेभ गरेर अगाडि बढ्नुस्",
+      "mr": "सेव्ह करा आणि पुढे जा"
+    },
+    "Baad mein karunga": {
+      "en": "I will do it later",
+      "hi": "बाद में करूँगा",
+      "bn": "পরে করব",
+      "ne": "पछि गर्छु",
+      "mr": "नंतर करेन"
+    },
+    "Business profile adhoora hai.": {
+      "en": "Business profile is incomplete.",
+      "hi": "बिज़नेस प्रोफ़ाइल अधूरी है।",
+      "bn": "ব্যবসার প্রোফাইল অসম্পূর্ণ।",
+      "ne": "व्यवसाय प्रोफाइल अधुरो छ।",
+      "mr": "व्यवसाय प्रोफाइल अपूर्ण आहे."
+    },
+    "Naam, business type aur GST jodiye.": {
+      "en": "Add your name, business type and GST.",
+      "hi": "नाम, बिज़नेस का प्रकार और GST जोड़िए।",
+      "bn": "নাম, ব্যবসার ধরন ও GST যোগ করুন।",
+      "ne": "नाम, व्यवसायको प्रकार र GST थप्नुस्।",
+      "mr": "नाव, व्यवसायाचा प्रकार आणि GST जोडा."
+    },
+    "Poora karein": {
+      "en": "Complete",
+      "hi": "पूरा करें",
+      "bn": "সম্পূর্ণ করুন",
+      "ne": "पूरा गर्नुस्",
+      "mr": "पूर्ण करा"
+    },
+    "Business profile": {
+      "en": "Business profile",
+      "hi": "बिज़नेस प्रोफ़ाइल",
+      "bn": "ব্যবসার প্রোফাইল",
+      "ne": "व्यवसाय प्रोफाइल",
+      "mr": "व्यवसाय प्रोफाइल"
+    },
+    "Business profile badlein (GST, type)": {
+      "en": "Edit business profile (GST, type)",
+      "hi": "बिज़नेस प्रोफ़ाइल बदलें (GST, प्रकार)",
+      "bn": "ব্যবসার প্রোফাইল বদলান (GST, ধরন)",
+      "ne": "व्यवसाय प्रोफाइल बदल्नुस् (GST, प्रकार)",
+      "mr": "व्यवसाय प्रोफाइल बदला (GST, प्रकार)"
+    },
+    "Retailer": {
+      "en": "Retailer",
+      "hi": "रिटेलर",
+      "bn": "খুচরো বিক্রেতা",
+      "ne": "खुद्रा विक्रेता",
+      "mr": "किरकोळ विक्रेता"
+    },
+    "Wholesaler": {
+      "en": "Wholesaler",
+      "hi": "होलसेलर",
+      "bn": "পাইকারি বিক্রেতা",
+      "ne": "थोक विक्रेता",
+      "mr": "घाऊक विक्रेता"
+    },
+    "Manufacturer": {
+      "en": "Manufacturer",
+      "hi": "निर्माता",
+      "bn": "উৎপাদক",
+      "ne": "उत्पादक",
+      "mr": "उत्पादक"
+    },
+    "Distributor": {
+      "en": "Distributor",
+      "hi": "डिस्ट्रीब्यूटर",
+      "bn": "ডিস্ট্রিবিউটর",
+      "ne": "वितरक",
+      "mr": "वितरक"
+    },
+    "Services": {
+      "en": "Services",
+      "hi": "सेवाएँ",
+      "bn": "পরিষেবা",
+      "ne": "सेवा",
+      "mr": "सेवा"
+    },
+    "Others": {
+      "en": "Others",
+      "hi": "अन्य",
+      "bn": "অন্যান্য",
+      "ne": "अन्य",
+      "mr": "इतर"
+    },
+    "Main grahakon ko saaman bechta hoon": {
+      "en": "I sell goods to customers",
+      "hi": "मैं ग्राहकों को सामान बेचता हूँ",
+      "bn": "আমি গ্রাহকদের কাছে জিনিস বিক্রি করি",
+      "ne": "म ग्राहकलाई सामान बेच्छु",
+      "mr": "मी ग्राहकांना वस्तू विकतो"
+    },
+    "Main dukaanon aur grahakon ko bechta hoon": {
+      "en": "I sell goods to retailers & customers",
+      "hi": "मैं दुकानों और ग्राहकों को बेचता हूँ",
+      "bn": "আমি দোকান ও গ্রাহকদের কাছে বিক্রি করি",
+      "ne": "म पसल र ग्राहकलाई बेच्छु",
+      "mr": "मी दुकाने आणि ग्राहकांना विकतो"
+    },
+    "Main saaman banata aur bechta hoon": {
+      "en": "I manufacture and sell goods",
+      "hi": "मैं सामान बनाता और बेचता हूँ",
+      "bn": "আমি জিনিস তৈরি করে বিক্রি করি",
+      "ne": "म सामान बनाएर बेच्छु",
+      "mr": "मी वस्तू बनवतो आणि विकतो"
+    },
+    "Main dukaanon ko maal supply karta hoon": {
+      "en": "I supply goods to retailers",
+      "hi": "मैं दुकानों को माल सप्लाई करता हूँ",
+      "bn": "আমি দোকানে মাল সরবরাহ করি",
+      "ne": "म पसललाई सामान आपूर्ति गर्छु",
+      "mr": "मी दुकानांना माल पुरवतो"
+    },
+    "Main grahakon ya businesses ko seva deta hoon": {
+      "en": "I provide a service to customers or businesses",
+      "hi": "मैं ग्राहकों या बिज़नेस को सेवा देता हूँ",
+      "bn": "আমি গ্রাহক বা ব্যবসাকে পরিষেবা দিই",
+      "ne": "म ग्राहक वा व्यवसायलाई सेवा दिन्छु",
+      "mr": "मी ग्राहक किंवा व्यवसायांना सेवा देतो"
+    },
+    "Mera business type yahan nahi hai": {
+      "en": "My business type is not listed here",
+      "hi": "मेरा बिज़नेस का प्रकार यहाँ नहीं है",
+      "bn": "আমার ব্যবসার ধরন এখানে নেই",
+      "ne": "मेरो व्यवसायको प्रकार यहाँ छैन",
+      "mr": "माझा व्यवसाय प्रकार इथे नाही"
+    },
+    "Account": {
+      "en": "Account",
+      "hi": "अकाउंट",
+      "bn": "অ্যাকাউন্ট",
+      "ne": "खाता",
+      "mr": "खाते"
+    },
+    "Login nahi kiya": {
+      "en": "Not logged in",
+      "hi": "लॉगिन नहीं किया",
+      "bn": "লগইন করা হয়নি",
+      "ne": "लगइन गरिएको छैन",
+      "mr": "लॉगिन केलेले नाही"
+    },
+    "Account delete karein": {
+      "en": "Delete account",
+      "hi": "अकाउंट डिलीट करें",
+      "bn": "অ্যাকাউন্ট মুছুন",
+      "ne": "खाता मेटाउनुस्",
+      "mr": "खाते हटवा"
+    },
+    "🎙️ Jawab do": {
+      "en": "🎙️ Answer",
+      "hi": "🎙️ जवाब दें",
+      "bn": "🎙️ উত্তর দিন",
+      "ne": "🎙️ जवाफ दिनुस्",
+      "mr": "🎙️ उत्तर द्या"
     }
   }
 }

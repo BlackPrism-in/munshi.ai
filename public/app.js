@@ -24,8 +24,10 @@
     catch { return blank(); }
   }
   function save() {
+    db.updatedAt = Date.now();
     try { localStorage.setItem(STORE_KEY, JSON.stringify(db)); }
     catch { toast("Phone storage full — export your khata."); }
+    window.MunshiCloud?.schedulePush();
   }
 
   const LABEL = {
@@ -83,6 +85,7 @@
     if (e.stock && db.items[e.stock.key]) db.items[e.stock.key].qty = Math.round((db.items[e.stock.key].qty - e.stock.delta) * 1000) / 1000;
     p.entries = p.entries.filter((x) => x.id !== id);
     db.log = db.log.filter((x) => x.id !== id);
+    db.deleted = [...(db.deleted || []), id].slice(-5000); // so the deletion also reaches the cloud backup
     recompute(p); save(); render();
   }
 
@@ -499,18 +502,24 @@
       if (wasOn || heard) {
         const text = heard;
         heard = "";
-        if (text) submit({ text, voice: true });
+        if (text) submit({ text, voice: true, history: convo });
         else status("Mic dabao aur bolo");
       }
     };
     recog.start();
   }
+  let convo = []; // talk-back: earlier turns of the same entry [{said, asked}]
   mic.addEventListener("click", async () => {
     if (mic.classList.contains("rec")) {
       if (recog) { recog.stop(); return; }
       mic.classList.remove("rec");
       const audio = await stopRec();
-      if (audio) submit({ audio });
+      if (audio) submit({ audio, voice: true, history: convo });
+      return;
+    }
+    if (window.MunshiConfig?.voice_audio && navigator.mediaDevices?.getUserMedia) {
+      recog = null;
+      if (await startRec()) { mic.classList.add("rec"); status("Sun raha hoon… bolne ke baad dobara dabao"); }
       return;
     }
     if (SR) {
@@ -539,7 +548,7 @@
     if (openParty) ctx.current_party = db.parties[openParty]?.name;
     return ctx;
   }
-  async function submit({ audio, text = "", voice = false }) {
+  async function submit({ audio, text = "", voice = false, history = [] }) {
     mic.classList.add("busy");
     status("Munshi samajh raha hai…");
     const hint = window.__munshiHint ? window.__munshiHint() : "";
@@ -547,11 +556,14 @@
     const source = [(audio || voice) && "voice", photos.length && "photo", text && !voice && !hint && "text"].filter(Boolean).join("+");
     try {
       const r = await fetch("api/parse", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lang: I18N.lang, source: voice || audio ? "voice" : "text", audio, text, images: photos.map(({ mimeType, data }) => ({ mimeType, data })), context: context() }),
+        method: "POST", headers: window.MunshiCloud ? MunshiCloud.headers() : { "Content-Type": "application/json" },
+        body: JSON.stringify({ lang: I18N.lang, source: voice || audio ? "voice" : "text", audio, text, history, images: photos.map(({ mimeType, data }) => ({ mimeType, data })), context: context() }),
       });
       const out = await r.json().catch(() => ({}));
+      if (r.status === 401) { window.MunshiCloud?.needLogin(); throw new Error(out.error || "Login karein."); }
       if (!r.ok) throw new Error(out.error || "Server error");
+      // Talk-back: remember this turn so the answer to Munshi's question completes the same entry.
+      convo = out.follow_up ? [...history, { said: out.transcript || text, asked: out.follow_up }].slice(-3) : [];
       // Inside a party's page, an entry with no name belongs to that party.
       if (openParty) for (const a of out.actions || []) if (!a.party && a.type !== "update_stock") a.party = db.parties[openParty].name;
       pending = { ...out, source };
@@ -569,6 +581,8 @@
   function openSheet() {
     const p = pending;
     $("#sheet-transcript").textContent = p.transcript ? `“${p.transcript}”` : "";
+    $("#sheet-followup").hidden = !p.follow_up;
+    $("#sheet-question").textContent = p.follow_up || "";
     $("#sheet-readback").textContent = p.answer || p.readback || "";
     const acts = p.actions || [];
     $("#sheet-actions").innerHTML = acts.map((a, i) => `
@@ -584,11 +598,12 @@
     $("#sheet-meta").textContent = p.latency_ms ? `AI ${(p.latency_ms / 1000).toFixed(1)} s · ${p.model}` : "";
     $("#sheet-ok").hidden = !acts.some((a) => a.type !== "query_balance");
     $("#sheet").hidden = false;
-    speak(p.answer || p.readback);
+    speak(p.follow_up || p.answer || p.readback);
   }
   $("#sheet-actions").addEventListener("input", () => { corrections++; });
   function closeSheet() { $("#sheet").hidden = true; pending = null; speechSynthesis?.cancel?.(); }
-  $("#sheet-cancel").addEventListener("click", closeSheet);
+  $("#sheet-answer").addEventListener("click", () => { $("#sheet").hidden = true; speechSynthesis?.cancel?.(); mic.click(); });
+  $("#sheet-cancel").addEventListener("click", () => { convo = []; closeSheet(); });
   $("#sheet-retry").addEventListener("click", () => { corrections++; closeSheet(); mic.click(); });
   $("#sheet-ok").addEventListener("click", () => {
     if (!pending) return;
@@ -604,6 +619,7 @@
     photos = []; renderPhotos();
     $("#text-input").value = "";
     closeSheet(); render();
+    convo = [];
     toast(`${n} entry save ho gayi ✓`);
     benchOnSaved("munshi");
   });
@@ -712,5 +728,11 @@
   if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => {};
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
   document.addEventListener("munshi:lang", render);
+  window.Munshi = {
+    get db() { return db; },
+    replace(next) { db = { ...blank(), ...next }; try { localStorage.setItem(STORE_KEY, JSON.stringify(db)); } catch { /* ignore */ } render(); },
+    update(fn) { fn(db); save(); render(); },
+    reset() { db = blank(); try { localStorage.setItem(STORE_KEY, JSON.stringify(db)); } catch { /* ignore */ } render(); },
+  };
   benchShow(); render();
 })();

@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
   <header class="top">
@@ -38,6 +38,10 @@
   <main>
     <!-- KHATA -->
     <section id="tab-dash" class="tab active">
+      <div class="banner card" id="profile-banner" hidden>
+        <span>🏪 <b>Business profile adhoora hai.</b> <span class="muted small">Naam, business type aur GST jodiye.</span></span>
+        <button class="primary" id="profile-banner-btn">Poora karein</button>
+      </div>
       <div class="hero card">
         <div class="hero-cell"><span class="lbl">Aapko milenge</span><strong id="d-recv" class="recv">₹0</strong><span class="muted small">You will get</span></div>
         <div class="hero-cell"><span class="lbl">Aapko dene hain</span><strong id="d-pay" class="pay">₹0</strong><span class="muted small">You will give</span></div>
@@ -170,6 +174,19 @@
     <section id="tab-more" class="tab">
       <h2>Bhasha</h2>
       <div class="card form"><select id="lang-select" aria-label="Bhasha"></select></div>
+      <h2>Account</h2>
+      <div class="card form" id="account-box">
+        <div><strong id="account-name">Login nahi kiya</strong><div id="account-email" class="muted small"></div></div>
+        <p id="sync-state" class="muted small"></p>
+        <div class="row gap">
+          <button id="btn-login" class="primary">Login karein</button>
+          <button id="btn-logout" class="ghost" hidden>Logout</button>
+          <button id="btn-delete-account" class="ghost danger" hidden>Account delete karein</button>
+        </div>
+        <p class="muted small"><a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a href="terms.html" target="_blank" rel="noopener">Terms</a></p>
+      </div>
+      <h2>Business profile</h2>
+      <div class="card form"><div class="row gap"><button class="ghost" id="btn-profile">Business profile badlein (GST, type)</button></div></div>
       <h2>Dukaan ki jaankari</h2>
       <form id="shop-form" class="card form">
         <label>Dukaan ka naam <input id="s-name" maxlength="60" placeholder="Sharma Kirana Store"></label>
@@ -228,6 +245,10 @@
       <h2 id="sheet-title">Sahi hai?</h2>
       <p id="sheet-transcript" class="transcript"></p>
       <p id="sheet-readback" class="readback"></p>
+      <div id="sheet-followup" class="followup" hidden>
+        <p id="sheet-question" class="question"></p>
+        <button id="sheet-answer" class="primary">🎙️ Jawab do</button>
+      </div>
       <ul id="sheet-actions" class="actions"></ul>
       <p id="sheet-meta" class="muted small"></p>
       <div class="row gap end">
@@ -239,6 +260,35 @@
   </div>
 
   <div id="toast" class="toast" hidden></div>
+
+  <!-- Login -->
+  <div id="login" class="login" hidden>
+    <div class="login-card">
+      <img src="icon.svg" alt="" width="56" height="56">
+      <h2>Munshi</h2>
+      <p class="muted">Aapki awaaz, aapka hisaab</p>
+      <p id="login-reason" class="small"></p>
+      <label class="consent"><input type="checkbox" id="consent" checked>
+        <span>Main <a href="terms.html" target="_blank" rel="noopener">Terms</a> aur <a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a> se sehmat hoon. Meri awaaz, photo aur entries AI (Google Gemini) ko samajhne ke liye bheji jayengi, aur mera khata backup ke liye save hoga.</span></label>
+      <form id="otp-form" class="otp-form">
+        <div id="otp-step-phone">
+          <label>Mobile number <div class="phone-row"><span>+91</span><input id="otp-phone" inputmode="numeric" maxlength="10" placeholder="98765 43210" autocomplete="tel-national"></div></label>
+          <button class="wa-login" type="submit" id="otp-send">WhatsApp par code bhejo</button>
+          <p class="muted small">WhatsApp par 6 digit ka code aayega</p>
+        </div>
+        <div id="otp-step-code" hidden>
+          <p class="small"><span id="otp-sent-to"></span> par WhatsApp se bheja gaya.</p>
+          <p id="otp-dev" class="dev-code" hidden></p>
+          <input id="otp-code" inputmode="numeric" maxlength="6" placeholder="••••••" class="otp-code" autocomplete="one-time-code">
+          <button class="primary" type="submit" id="otp-verify">Login</button>
+          <div class="row gap"><button type="button" class="ghost" id="otp-change">Number badlo</button><button type="button" class="ghost" id="otp-resend">Code dobara bhejo</button></div>
+        </div>
+        <p id="otp-error" class="pf-error"></p>
+      </form>
+      <p id="login-unavailable" class="muted small" hidden>WhatsApp login abhi chalu nahi hai.</p>
+      <button id="login-skip" class="ghost">Abhi nahi</button>
+    </div>
+  </div>
 
   <!-- Input dock -->
   <footer class="dock">
@@ -266,6 +316,8 @@
 
   <script src="benchmark-script.js?v=3"></script>
   <script src="i18n.js?v=2"></script>
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=10"></script>
+  <script src="cloud.js?v=2"></script>
+  <script src="profile.js?v=1"></script>
 </body>
 </html>

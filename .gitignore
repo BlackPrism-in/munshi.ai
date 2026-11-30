@@ -163,3 +163,7 @@ vite.config.ts.timestamp-*
 .vercel
 .env*
 Munshi.apk
+*.nosync
+node_modules
+mobile/build
+mobile/.dart_tool

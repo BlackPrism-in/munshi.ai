@@ -6,6 +6,7 @@ import '../i18n.dart';
 import '../main.dart';
 import '../store.dart';
 import 'ai_entry.dart';
+import 'login.dart';
 import 'onboarding.dart';
 import 'party.dart';
 
@@ -84,6 +85,20 @@ class _DashboardTabState extends State<DashboardTab> {
         label: Text(tr(_kind == 'supplier' ? 'Supplier jodo' : 'Grahak jodo')),
       ),
       body: ListView(padding: EdgeInsets.fromLTRB(12, 12, 12, 96), children: [
+        if (!store.profileComplete)
+          Card(
+            color: const Color(0xFFFFF3CD),
+            margin: const EdgeInsets.only(bottom: 12),
+            child: ListTile(
+              leading: const Icon(Icons.storefront, color: brand),
+              title: Text(tr('Business profile adhoora hai.'), style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text(tr('Naam, business type aur GST jodiye.')),
+              trailing: FilledButton(
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SetupScreen(editing: true))),
+                child: Text(tr('Poora karein')),
+              ),
+            ),
+          ),
         // Summary card (Khatabook: "You will get / You will give")
         Card(
           child: Padding(
@@ -375,7 +390,7 @@ class MoreTab extends StatelessWidget {
           title: Text(store.shopName, style: TextStyle(fontWeight: FontWeight.w700)),
           subtitle: Text('${store.owner.isEmpty ? '' : '${store.owner} · '}${store.phone ?? ''}'),
           trailing: Icon(Icons.edit),
-          onTap: () => _editShop(context),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SetupScreen(editing: true))),
         ),
       ),
       SizedBox(height: 8),

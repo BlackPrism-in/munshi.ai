@@ -1,4 +1,4 @@
-# Render Blueprint: Dashboard -> New -> Blueprint -> pick this repo. Free plan.
+# Render Blueprint (free plan). Dashboard -> munshi -> Environment holds the secret values.
 services:
   - type: web
     name: munshi
@@ -13,10 +13,18 @@ services:
       - key: NODE_VERSION
         value: "22"
       - key: NODE_ENV
-        value: production
-      - key: ANTHROPIC_API_KEY
-        sync: false          # paste your key in the Render dashboard when asked
+        value: production        # turns on: login required for AI, no on-screen login codes
+      - key: AI_PROVIDER
+        value: gemini
+      - key: GEMINI_API_KEY
+        sync: false              # paste in the Render dashboard
+      - key: SUPABASE_URL
+        value: https://neqcnflksnejrtvhyqbj.supabase.co
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false              # paste in the Render dashboard (Supabase -> Project Settings -> API keys -> secret)
+      - key: GOOGLE_CLIENT_IDS
+        sync: false              # web client ID first, then the Android client ID, comma-separated
       - key: AUTH_SECRET
-        generateValue: true  # signs login codes and sessions
-      - key: OTP_EXPOSE_CODE
-        value: "true"        # shows the login code on screen until WhatsApp sending is configured
+        generateValue: true
+      - key: DAILY_AI_LIMIT
+        value: "300"
