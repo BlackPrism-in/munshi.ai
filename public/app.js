@@ -32,7 +32,7 @@
 
   const LABEL = {
     add_credit: "Udhaar diya", record_payment: "Payment mila", make_payment: "Supplier ko diya",
-    add_purchase: "Maal liya", update_stock: "Stock", import_khata: "Purana baaki", query_balance: "Sawaal",
+    add_purchase: "Maal liya", update_stock: "Stock", import_khata: "Purana baaki", query_balance: "Sawaal", add_order: "Order",
     gave: "Diye", got: "Mile",
   };
   const SUPPLIER_TYPES = new Set(["add_purchase", "make_payment"]);
@@ -71,6 +71,10 @@
     }
     const t = a.t || Date.now();
     const entry = { id: uid(), t, type: a.type, amount: amt, delta, item: a.item || "", qty, unit: a.unit || "", due: a.due_date || "", note: a.note || "", source, stock };
+    if (a.type === "add_purchase" && (a.gstin || a.tax || a.invoice_no)) {
+      // Kept for the purchase-GST (input tax credit) register.
+      Object.assign(entry, { gstin: String(a.gstin || "").toUpperCase(), invoice_no: a.invoice_no || "", taxable: Number(a.taxable) || 0, tax: Number(a.tax) || 0 });
+    }
     const p = a.party ? party(a.party, SUPPLIER_TYPES.has(a.type) ? "supplier" : "customer") : null;
     if (p) { p.entries.push(entry); recompute(p); entry.party = p.name; }
     db.log.unshift({ ...entry, party: p?.name || "" });
@@ -98,13 +102,14 @@
     return p.balance > 0 ? ["lene hain", "recv"] : p.balance < 0 ? ["advance mila", "pay"] : ["hisaab saaf", ""];
   }
   function waText(p) {
-    const shop = db.shop.name || I18N.tr("Munshi");
+    const L = p.lang || undefined; // the customer's own language, if set on their page
+    const shop = db.shop.name || I18N.tr("Munshi", L);
     const d = dueOf(p);
-    return I18N.tr("reminder_msg").replace("{name}", p.name).replace("{shop}", shop).replace("{amount}", fmt(p.balance))
-      .replace("{due}", d ? ` (${I18N.tr("due")} ${fmtDue(d)})` : "")
+    return I18N.tr("reminder_msg", L).replace("{name}", p.name).replace("{shop}", shop).replace("{amount}", fmt(p.balance))
+      .replace("{due}", d ? ` (${I18N.tr("due", L)} ${fmtDue(d)})` : "")
       .replace(new RegExp(`(${p.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})\\s+(ji|जी)(?=[\\s,।.!]|$)`, "i"), (m, n) => (/(\bji|जी)$/i.test(n) ? n : m))
       + (db.shop.phone ? " — " + db.shop.phone : "")
-      + (db.shop.upi && window.MunshiBiz ? `\n${I18N.tr("UPI se pay karein")}: ${MunshiBiz.upiLink(p.balance, db.shop.name)}` : "");
+      + (db.shop.upi && window.MunshiBiz ? `\n${I18N.tr("UPI se pay karein", L)}: ${MunshiBiz.upiLink(p.balance, db.shop.name)}` : "");
   }
   function waLink(p, text) {
     const num = String(p.phone || "").replace(/\D/g, "");
@@ -269,6 +274,9 @@
     $("#pv-bal-label").textContent = what;
     const bal = $("#pv-bal"); bal.textContent = fmt(p.balance); bal.className = "amt big " + cls;
     $("#pv-phone").value = p.phone || "";
+    $("#pv-lang").value = p.lang || "";
+    $("#pv-limit").value = p.limit || "";
+    $("#pv-limit-row").hidden = p.kind === "supplier";
     const call = $("#pv-call");
     call.hidden = !p.phone; if (p.phone) call.href = "tel:" + String(p.phone).replace(/[^\d+]/g, "");
     const remind = $("#pv-remind");
@@ -302,6 +310,9 @@
     if (b && confirm(I18N.tr("Entry delete karein?") + " " + I18N.tr("Balance aur stock wapas ho jayega."))) { deleteEntry(openParty, b.dataset.id); toast("Entry delete ho gayi"); }
   });
   $("#pv-phone").addEventListener("change", (e) => { db.parties[openParty].phone = e.target.value.trim(); save(); renderParty(); });
+  $("#pv-lang").addEventListener("change", (e) => { db.parties[openParty].lang = e.target.value; save(); renderParty(); });
+  $("#pv-limit").addEventListener("change", (e) => { db.parties[openParty].limit = Math.max(0, Number(e.target.value) || 0); save(); renderParty(); });
+  $("#pv-remind").addEventListener("click", () => window.MunshiC?.markReminded(openParty));
   $("#pv-share").addEventListener("click", async () => {
     const p = db.parties[openParty]; const text = statementText(p);
     if (navigator.share) { try { await navigator.share({ text }); return; } catch { /* fall through */ } }
@@ -322,6 +333,7 @@
     save();
     $("#pv-amt").value = ""; $("#pv-note").value = "";
     render(); toast(`${pvDir === "gave" ? "Diye" : "Mile"} ${fmt(amt)} ✓`);
+    if (pvDir === "gave" && window.MunshiC) MunshiC.askApproval(MunshiC.overLimit([p.name]));
   });
 
   // ---------- Khata list events ----------
@@ -329,6 +341,7 @@
   $("#party-list").addEventListener("click", openFromList);
   $("#party-list").addEventListener("keydown", (e) => { if (e.key === "Enter") openFromList(e); });
   $("#top-dues").addEventListener("click", openFromList);
+  $("#d-collect")?.addEventListener("click", openFromList);
   ["#d-overdue", "#d-recent", "#d-top"].forEach((id) => $(id).addEventListener("click", openFromList));
   $("#d-report").addEventListener("click", () => $$(".tabs button").find((b) => b.dataset.tab === "reports").click());
   let photoHint = "";
@@ -570,6 +583,7 @@
     const ctx = {
       parties: Object.values(db.parties).slice(0, 200).map((p) => ({ name: p.name, kind: p.kind, balance: p.balance })),
       items: Object.values(db.items).slice(0, 200).map((i) => ({ name: i.name, unit: i.unit, qty: i.qty })),
+      stats: window.MunshiC?.stats(),
     };
     if (openParty) ctx.current_party = db.parties[openParty]?.name;
     return ctx;
@@ -603,7 +617,8 @@
     }
   }
 
-  const FIELDS = [["party", "Naam", "text"], ["amount", "₹", "number"], ["item", "Item", "text"], ["qty", "Qty", "number"], ["unit", "Unit", "text"], ["due_date", "Due", "date"]];
+  const FIELDS = [["party", "Naam", "text"], ["amount", "₹", "number"], ["item", "Item", "text"], ["qty", "Qty", "number"], ["unit", "Unit", "text"], ["rate", "Rate ₹", "number"], ["due_date", "Due", "date"],
+    ["gstin", "GSTIN", "text"], ["invoice_no", "Bill no", "text"], ["taxable", "Taxable ₹", "number"], ["tax", "GST ₹", "number"]];
   function openSheet() {
     const p = pending;
     $("#sheet-transcript").textContent = p.transcript ? `“${p.transcript}”` : "";
@@ -634,14 +649,18 @@
   $("#sheet-ok").addEventListener("click", () => {
     if (!pending) return;
     let n = 0;
+    const orders = [], credited = [];
     $$("#sheet-actions li[data-i]").forEach((li) => {
       if (!li.querySelector("input[type=checkbox]").checked) return;
       const a = { ...pending.actions[li.dataset.i] };
       if (a.type === "query_balance") return;
       li.querySelectorAll("input[data-f]").forEach((inp) => { a[inp.dataset.f] = inp.type === "number" ? Number(inp.value) : inp.value; });
-      if (apply(a, pending.source)) n++;
+      if (a.type === "add_order") { orders.push(a); return; }
+      if (apply(a, pending.source)) { n++; if (a.type === "add_credit") credited.push(a.party); }
     });
     save();
+    if (orders.length && window.MunshiC) { const made = MunshiC.saveOrders(orders); n += orders.length; setTimeout(() => toast(`${I18N.tr("Order estimate bana")}: ${made.map((b) => b.no).join(", ")}`), 1800); }
+    if (credited.length && window.MunshiC) setTimeout(() => MunshiC.askApproval(MunshiC.overLimit(credited)), 300);
     photos = []; renderPhotos();
     $("#text-input").value = "";
     closeSheet(); render();
@@ -754,7 +773,7 @@
   if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => {};
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
   document.addEventListener("munshi:lang", render);
-  window.MunshiApp = { apply: (a, src) => apply(a, src), toast: (m) => toast(m), LABEL };
+  window.MunshiApp = { apply: (a, src) => apply(a, src), toast: (m) => toast(m), LABEL, waText, waLink };
   window.Munshi = {
     get db() { return db; },
     replace(next) { db = { ...blank(), ...next }; try { localStorage.setItem(STORE_KEY, JSON.stringify(db)); } catch { /* ignore */ } render(); },

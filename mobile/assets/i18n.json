@@ -2064,6 +2064,230 @@
       "bn": "বলে উত্তর দিন",
       "ne": "बोलेर जवाफ दिनुहोस्",
       "mr": "बोलून उत्तर द्या"
+    },
+    "Aaj kisse wasooli karein": {
+      "en": "Who to collect from today",
+      "hi": "आज किससे वसूली करें",
+      "bn": "আজ কার থেকে আদায় করবেন",
+      "ne": "आज कसबाट असुली गर्ने",
+      "mr": "आज कोणाकडून वसुली करायची"
+    },
+    "Aaj kisi ko yaad dilane ki zaroorat nahi.": {
+      "en": "No one needs a reminder today.",
+      "hi": "आज किसी को याद दिलाने की ज़रूरत नहीं।",
+      "bn": "আজ কাউকে মনে করানোর দরকার নেই।",
+      "ne": "आज कसैलाई सम्झाउनु पर्दैन।",
+      "mr": "आज कोणालाही आठवण करून देण्याची गरज नाही."
+    },
+    "GSTR-1 (CA ke liye)": {
+      "en": "GSTR-1 (for CA)",
+      "hi": "GSTR-1 (CA के लिए)",
+      "bn": "GSTR-1 (CA-র জন্য)",
+      "ne": "GSTR-1 (CA का लागि)",
+      "mr": "GSTR-1 (CA साठी)"
+    },
+    "Kharid GST (ITC)": {
+      "en": "Purchase GST (ITC)",
+      "hi": "खरीद GST (ITC)",
+      "bn": "ক্রয় GST (ITC)",
+      "ne": "खरिद GST (ITC)",
+      "mr": "खरेदी GST (ITC)"
+    },
+    "Reminder ki bhasha": {
+      "en": "Reminder language",
+      "hi": "रिमाइंडर की भाषा",
+      "bn": "রিমাইন্ডারের ভাষা",
+      "ne": "रिमाइन्डरको भाषा",
+      "mr": "रिमाइंडरची भाषा"
+    },
+    "App jaisi": {
+      "en": "Same as app",
+      "hi": "ऐप जैसी",
+      "bn": "অ্যাপের মতো",
+      "ne": "एप जस्तै",
+      "mr": "ॲपसारखी"
+    },
+    "Credit limit ₹": {
+      "en": "Credit limit ₹",
+      "hi": "क्रेडिट लिमिट ₹",
+      "bn": "ক্রেডিট লিমিট ₹",
+      "ne": "क्रेडिट सीमा ₹",
+      "mr": "क्रेडिट मर्यादा ₹"
+    },
+    "Credit limit": {
+      "en": "Credit limit",
+      "hi": "क्रेडिट लिमिट",
+      "bn": "ক্রেডিট লিমিট",
+      "ne": "क्रेडिट सीमा",
+      "mr": "क्रेडिट मर्यादा"
+    },
+    "No limit": {
+      "en": "No limit",
+      "hi": "कोई लिमिट नहीं",
+      "bn": "কোনো লিমিট নেই",
+      "ne": "सीमा छैन",
+      "mr": "मर्यादा नाही"
+    },
+    "10–12 baje": {
+      "en": "10–12 am",
+      "hi": "10–12 बजे",
+      "bn": "সকাল ১০–১২টা",
+      "ne": "१०–१२ बजे",
+      "mr": "१०–१२ वाजता"
+    },
+    "ke aaspaas": {
+      "en": "or so",
+      "hi": "के आसपास",
+      "bn": "নাগাদ",
+      "ne": "तिर",
+      "mr": "च्या सुमारास"
+    },
+    "Limit se upar": {
+      "en": "Over credit limit",
+      "hi": "लिमिट से ऊपर",
+      "bn": "লিমিটের বেশি",
+      "ne": "सीमाभन्दा माथि",
+      "mr": "मर्यादेपेक्षा जास्त"
+    },
+    "din se payment nahi": {
+      "en": "days without a payment",
+      "hi": "दिन से पेमेंट नहीं",
+      "bn": "দিন ধরে পেমেন্ট নেই",
+      "ne": "दिनदेखि भुक्तानी छैन",
+      "mr": "दिवसांपासून पेमेंट नाही"
+    },
+    "Abhi tak koi payment nahi": {
+      "en": "No payment yet",
+      "hi": "अभी तक कोई पेमेंट नहीं",
+      "bn": "এখনও কোনো পেমেন্ট নেই",
+      "ne": "अहिलेसम्म भुक्तानी छैन",
+      "mr": "अजून पेमेंट नाही"
+    },
+    "Haal hi mein kuch payment aaya": {
+      "en": "Paid something recently",
+      "hi": "हाल ही में कुछ पेमेंट आया",
+      "bn": "সম্প্রতি কিছু পেমেন্ট এসেছে",
+      "ne": "भर्खरै केही भुक्तानी आयो",
+      "mr": "अलीकडे काही पेमेंट आले"
+    },
+    "limit": {
+      "en": "limit",
+      "hi": "लिमिट",
+      "bn": "লিমিট",
+      "ne": "सीमा",
+      "mr": "मर्यादा"
+    },
+    "Credit limit se upar": {
+      "en": "Over the credit limit",
+      "hi": "क्रेडिट लिमिट से ऊपर",
+      "bn": "ক্রেডিট লিমিটের বেশি",
+      "ne": "क्रेडिट सीमाभन्दा माथि",
+      "mr": "क्रेडिट मर्यादेपेक्षा जास्त"
+    },
+    "Owner se WhatsApp par approval maangein?": {
+      "en": "Ask the owner for approval on WhatsApp?",
+      "hi": "मालिक से WhatsApp पर मंज़ूरी माँगें?",
+      "bn": "মালিকের কাছে WhatsApp-এ অনুমোদন চাইবেন?",
+      "ne": "मालिकसँग WhatsApp मा स्वीकृति माग्ने?",
+      "mr": "मालकाकडून WhatsApp वर मंजुरी मागायची?"
+    },
+    "Approval chahiye": {
+      "en": "Approval needed",
+      "hi": "मंज़ूरी चाहिए",
+      "bn": "অনুমোদন দরকার",
+      "ne": "स्वीकृति चाहियो",
+      "mr": "मंजुरी हवी"
+    },
+    "Kya udhaar aage dein?": {
+      "en": "Should we give more credit?",
+      "hi": "क्या उधार आगे दें?",
+      "bn": "আরও বাকি দেব কি?",
+      "ne": "अझै उधारो दिने?",
+      "mr": "आणखी उधार द्यायचे का?"
+    },
+    "Approval maango": {
+      "en": "Ask for approval",
+      "hi": "मंज़ूरी माँगो",
+      "bn": "অনুমোদন চান",
+      "ne": "स्वीकृति माग्नुहोस्",
+      "mr": "मंजुरी मागा"
+    },
+    "Order (awaaz se)": {
+      "en": "Order (by voice)",
+      "hi": "ऑर्डर (आवाज़ से)",
+      "bn": "অর্ডার (কণ্ঠে)",
+      "ne": "अर्डर (आवाजबाट)",
+      "mr": "ऑर्डर (आवाजाने)"
+    },
+    "Is samay mein koi GST bill nahi.": {
+      "en": "No GST bills in this period.",
+      "hi": "इस समय में कोई GST बिल नहीं।",
+      "bn": "এই সময়ে কোনো GST বিল নেই।",
+      "ne": "यो अवधिमा कुनै GST बिल छैन।",
+      "mr": "या कालावधीत GST बिल नाही."
+    },
+    "GSTR-1 ki 3 files download hui (B2B, B2CS, HSN)": {
+      "en": "Downloaded 3 GSTR-1 files (B2B, B2CS, HSN)",
+      "hi": "GSTR-1 की 3 फ़ाइलें डाउनलोड हुईं (B2B, B2CS, HSN)",
+      "bn": "GSTR-1-এর ৩টি ফাইল ডাউনলোড হয়েছে (B2B, B2CS, HSN)",
+      "ne": "GSTR-1 का ३ फाइल डाउनलोड भए (B2B, B2CS, HSN)",
+      "mr": "GSTR-1 च्या ३ फाइल डाउनलोड झाल्या (B2B, B2CS, HSN)"
+    },
+    "Is samay mein koi kharid bill nahi.": {
+      "en": "No purchase bills in this period.",
+      "hi": "इस समय में कोई खरीद बिल नहीं।",
+      "bn": "এই সময়ে কোনো ক্রয় বিল নেই।",
+      "ne": "यो अवधिमा कुनै खरिद बिल छैन।",
+      "mr": "या कालावधीत खरेदी बिल नाही."
+    },
+    "Order estimate bana": {
+      "en": "Order saved as estimate",
+      "hi": "ऑर्डर का एस्टिमेट बना",
+      "bn": "অর্ডারের এস্টিমেট তৈরি",
+      "ne": "अर्डरको इस्टिमेट बन्यो",
+      "mr": "ऑर्डरचे एस्टिमेट तयार"
+    },
+    "Order": {
+      "en": "Order",
+      "hi": "ऑर्डर",
+      "bn": "অর্ডার",
+      "ne": "अर्डर",
+      "mr": "ऑर्डर"
+    },
+    "Isse zyada udhaar par owner se approval": {
+      "en": "Above this, credit needs the owner's approval",
+      "hi": "इससे ज़्यादा उधार पर मालिक से मंज़ूरी",
+      "bn": "এর বেশি বাকিতে মালিকের অনুমোদন",
+      "ne": "योभन्दा बढी उधारोमा मालिकको स्वीकृति",
+      "mr": "यापेक्षा जास्त उधारीसाठी मालकाची मंजुरी"
+    },
+    "Rate ₹": {
+      "en": "Rate ₹",
+      "hi": "रेट ₹",
+      "bn": "দর ₹",
+      "ne": "दर ₹",
+      "mr": "दर ₹"
+    },
+    "Bill no": {
+      "en": "Bill no",
+      "hi": "बिल नं.",
+      "bn": "বিল নং",
+      "ne": "बिल नं.",
+      "mr": "बिल क्र."
+    },
+    "Taxable ₹": {
+      "en": "Taxable ₹",
+      "hi": "टैक्स योग्य ₹",
+      "bn": "করযোগ্য ₹",
+      "ne": "करयोग्य ₹",
+      "mr": "करपात्र ₹"
+    },
+    "GST ₹": {
+      "en": "GST ₹",
+      "hi": "GST ₹",
+      "bn": "GST ₹",
+      "ne": "GST ₹",
+      "mr": "GST ₹"
     }
   }
 }

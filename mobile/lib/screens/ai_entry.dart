@@ -8,6 +8,7 @@ import 'package:speech_to_text/speech_to_text.dart';
 import '../api.dart';
 import '../i18n.dart';
 import '../main.dart';
+import '../phase_c.dart';
 import '../store.dart';
 
 final _tts = FlutterTts();
@@ -16,6 +17,7 @@ Map<String, dynamic> _context(String? currentParty) => {
       'parties': store.parties.values.take(200).map((p) => {'name': p.name, 'kind': p.kind, 'balance': p.balance}).toList(),
       'items': store.items.values.take(200).map((i) => {'name': i.name, 'unit': i.unit, 'qty': i.qty}).toList(),
       'current_party': ?currentParty,
+      'stats': shopStats(),
     };
 
 /// Voice entry: Android speech recognition (chosen language) -> AI -> confirm.
@@ -99,12 +101,13 @@ Future<void> _run(BuildContext context, Map<String, dynamic> body, String source
   }
   final say = '${out['answer'] ?? ''}'.isNotEmpty ? '${out['answer']}' : '${out['readback'] ?? ''}';
   _tts.speak(say);
-  await showModalBottomSheet(
+  final saved = await showModalBottomSheet<List<String>>(
     context: context,
     isScrollControlled: true,
     builder: (_) => _ConfirmSheet(out: out!, actions: actions, say: say, source: source),
   );
   _tts.stop();
+  if (saved != null && saved.isNotEmpty && context.mounted) await checkLimits(context, saved);
 }
 
 /// Munshi's question; answer by voice or typing, or skip to review what was understood.
@@ -223,7 +226,9 @@ class _ConfirmSheet extends StatefulWidget {
 
 class _ConfirmSheetState extends State<_ConfirmSheet> {
   late final List<bool> _keep = List.filled(widget.actions.length, true);
-  static final _fields = [('party', 'Naam'), ('amount', '₹'), ('item', 'Item'), ('qty', 'Qty'), ('unit', 'Unit'), ('due_date', 'Due')];
+  static final _fields = [('party', 'Naam'), ('amount', '₹'), ('item', 'Item'), ('qty', 'Qty'), ('unit', 'Unit'), ('rate', 'Rate ₹'), ('due_date', 'Due'),
+    ('gstin', 'GSTIN'), ('invoice_no', 'Bill no'), ('taxable', 'Taxable ₹'), ('tax', 'GST ₹')];
+  static const _numeric = {'amount', 'qty', 'rate', 'taxable', 'tax'};
 
   @override
   Widget build(BuildContext context) {
@@ -251,14 +256,27 @@ class _ConfirmSheetState extends State<_ConfirmSheet> {
                 Expanded(
                   flex: 2,
                   child: FilledButton(
-                    onPressed: () {
+                    onPressed: () async {
                       var n = 0;
+                      final orders = <Map<String, dynamic>>[], credited = <String>[];
                       for (var i = 0; i < widget.actions.length; i++) {
-                        if (_keep[i] && store.apply(widget.actions[i], widget.source) != null) n++;
+                        if (!_keep[i]) continue;
+                        final a = widget.actions[i];
+                        if (a['type'] == 'add_order') {
+                          orders.add(a); // orders become an estimate; balances and stock change only when billed
+                        } else if (store.apply(a, widget.source) != null) {
+                          n++;
+                          if (a['type'] == 'add_credit') credited.add('${a['party'] ?? ''}');
+                        }
                       }
-                      store.save();
-                      Navigator.pop(context);
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$n ${tr('entry save ho gayi ✓')}')));
+                      await store.save();
+                      final made = orders.isEmpty ? <Map<String, dynamic>>[] : await store.saveOrders(orders);
+                      if (!context.mounted) return;
+                      final messenger = ScaffoldMessenger.of(context);
+                      Navigator.pop(context, credited);
+                      messenger.showSnackBar(SnackBar(content: Text(made.isEmpty
+                          ? '$n ${tr('entry save ho gayi ✓')}'
+                          : '${tr('Order estimate bana')}: ${made.map((b) => b['no']).join(', ')}')));
                     },
                     child: Text(tr('Haan, save karo')),
                   ),
@@ -290,9 +308,9 @@ class _ConfirmSheetState extends State<_ConfirmSheet> {
                 width: f.$1 == 'party' ? 160 : 100,
                 child: TextFormField(
                   initialValue: '${a[f.$1] ?? ''}',
-                  keyboardType: f.$1 == 'amount' || f.$1 == 'qty' ? TextInputType.number : TextInputType.text,
+                  keyboardType: _numeric.contains(f.$1) ? TextInputType.number : TextInputType.text,
                   decoration: InputDecoration(labelText: tr(f.$2)),
-                  onChanged: (v) => a[f.$1] = (f.$1 == 'amount' || f.$1 == 'qty') ? numOf(v) : v,
+                  onChanged: (v) => a[f.$1] = _numeric.contains(f.$1) ? numOf(v) : v,
                 ),
               ),
           ]),

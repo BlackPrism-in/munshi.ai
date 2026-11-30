@@ -32,6 +32,7 @@ const labels = {
   'update_stock': 'Stock',
   'import_khata': 'Purana baaki',
   'query_balance': 'Sawaal',
+  'add_order': 'Order',
   'gave': 'Diye',
   'got': 'Mile',
 };
@@ -51,6 +52,10 @@ class Entry {
     this.source = '',
     this.stockKey,
     this.stockDelta = 0,
+    this.gstin = '',
+    this.invoiceNo = '',
+    this.taxable = 0,
+    this.tax = 0,
   });
   final String id;
   final int t;
@@ -58,16 +63,23 @@ class Entry {
   final double amount, delta, qty, stockDelta;
   final String item, unit, due, note, source;
   final String? stockKey;
+  final String gstin, invoiceNo; // supplier bill (add_purchase) details for the purchase-GST register
+  final double taxable, tax;
 
   Map<String, dynamic> toJson() => {
         'id': id, 't': t, 'type': type, 'amount': amount, 'delta': delta, 'item': item, 'qty': qty,
         'unit': unit, 'due': due, 'note': note, 'source': source, 'stockKey': stockKey, 'stockDelta': stockDelta,
+        if (gstin.isNotEmpty) 'gstin': gstin,
+        if (invoiceNo.isNotEmpty) 'invoice_no': invoiceNo,
+        if (taxable != 0) 'taxable': taxable,
+        if (tax != 0) 'tax': tax,
       };
   factory Entry.fromJson(Map<String, dynamic> j) => Entry(
         id: j['id'] ?? '', t: (j['t'] ?? 0) as int, type: j['type'] ?? '', amount: numOf(j['amount']),
         delta: numOf(j['delta']), item: j['item'] ?? '', qty: numOf(j['qty']), unit: j['unit'] ?? '',
         due: j['due'] ?? '', note: j['note'] ?? '', source: j['source'] ?? '', stockKey: j['stockKey'],
         stockDelta: numOf(j['stockDelta']),
+        gstin: '${j['gstin'] ?? ''}', invoiceNo: '${j['invoice_no'] ?? ''}', taxable: numOf(j['taxable']), tax: numOf(j['tax']),
       );
 }
 
@@ -77,6 +89,10 @@ class Party {
         created = created ?? DateTime.now().millisecondsSinceEpoch;
   String name, phone, kind;
   String gstin = '', address = '';
+  String lang = ''; // language for this customer's reminders ('' = app language)
+  double limit = 0; // credit limit (0 = none)
+  int reminded = 0; // last WhatsApp reminder (ms)
+  bool get overLimit => limit > 0 && balance > limit;
   final List<Entry> entries;
   final int created;
   double get balance => (entries.fold<double>(0, (s, e) => s + e.delta) * 100).round() / 100;
@@ -96,13 +112,17 @@ class Party {
 
   Map<String, dynamic> toJson() =>
       {'name': name, 'phone': phone, 'kind': kind, 'created': created, 'gstin': gstin, 'address': address,
+        if (lang.isNotEmpty) 'lang': lang, if (limit > 0) 'limit': limit, if (reminded > 0) 'reminded': reminded,
         'entries': entries.map((e) => e.toJson()).toList()};
   factory Party.fromJson(Map<String, dynamic> j) => Party(
         name: j['name'] ?? '', phone: j['phone'] ?? '', kind: j['kind'] ?? 'customer', created: j['created'],
         entries: ((j['entries'] ?? []) as List).map((e) => Entry.fromJson(Map<String, dynamic>.from(e))).toList(),
       )
         ..gstin = j['gstin'] ?? ''
-        ..address = j['address'] ?? '';
+        ..address = j['address'] ?? ''
+        ..lang = '${j['lang'] ?? ''}'
+        ..limit = numOf(j['limit'])
+        ..reminded = (j['reminded'] as num?)?.toInt() ?? 0;
 }
 
 class Item {
@@ -320,6 +340,10 @@ class Store extends ChangeNotifier {
       t: (a['t'] as int?) ?? DateTime.now().millisecondsSinceEpoch,
       type: type, amount: amt, delta: delta, item: item, qty: qty, unit: unit,
       due: '${a['due_date'] ?? ''}', note: '${a['note'] ?? ''}', source: source, stockKey: sk, stockDelta: sd,
+      gstin: type == 'add_purchase' ? '${a['gstin'] ?? ''}'.toUpperCase() : '',
+      invoiceNo: type == 'add_purchase' ? '${a['invoice_no'] ?? ''}' : '',
+      taxable: type == 'add_purchase' ? numOf(a['taxable']) : 0,
+      tax: type == 'add_purchase' ? numOf(a['tax']) : 0,
     );
     final name = '${a['party'] ?? ''}'.trim();
     if (name.isNotEmpty) {
@@ -409,11 +433,39 @@ class Store extends ChangeNotifier {
     };
   }
 
+  /// Voice orders (add_order lines) become one estimate per customer, billed later with one tap.
+  Future<List<Map<String, dynamic>>> saveOrders(List<Map<String, dynamic>> orders) async {
+    final by = <String, List<Map<String, dynamic>>>{};
+    for (final a in orders) {
+      by.putIfAbsent(keyOf('${a['party'] ?? ''}'), () => []).add(a);
+    }
+    final made = <Map<String, dynamic>>[];
+    for (final lines in by.values) {
+      final party = '${lines.first['party'] ?? ''}'.trim();
+      final draft = <String, dynamic>{
+        'id': '${DateTime.now().microsecondsSinceEpoch}', 'kind': 'estimate', 'party': party,
+        'partyGstin': parties[keyOf(party)]?.gstin ?? '', 'mode': 'credit', 'note': i18n.tr('Order (awaaz se)'), 'order': true,
+        'lines': [
+          for (final a in lines)
+            () {
+              final it = items[keyOf('${a['item'] ?? ''}')];
+              final qty = numOf(a['qty']) == 0 ? 1.0 : numOf(a['qty']);
+              final rate = numOf(a['rate']) != 0 ? numOf(a['rate']) : numOf(a['amount']) != 0 ? numOf(a['amount']) / qty : (it?.price ?? 0);
+              return <String, dynamic>{'name': '${a['item'] ?? ''}', 'hsn': it?.hsn ?? '', 'qty': qty, 'unit': '${a['unit'] ?? ''}'.isEmpty ? (it?.unit ?? '') : '${a['unit']}',
+                'rate': rate, 'gstRate': gstRegistered ? (it?.gstRate ?? 5.0) : 0.0};
+            }(),
+        ],
+      };
+      made.add(await saveBill(draft));
+    }
+    return made;
+  }
+
   /// Saves a bill. Invoices post udhaar (or cash in) and reduce stock for catalogue items.
   Future<Map<String, dynamic>> saveBill(Map<String, dynamic> draft) async {
     final t = (draft['t'] as int?) ?? DateTime.now().millisecondsSinceEpoch;
     final c = computeBill(draft);
-    final bill = <String, dynamic>{...draft, ...c, 't': t, 'no': draft['no'] ?? _nextNo('${draft['kind']}', t), 'status': 'active'};
+    final bill = <String, dynamic>{...draft, ...c, 'id': draft['id'] ?? '${DateTime.now().microsecondsSinceEpoch}', 't': t, 'no': draft['no'] ?? _nextNo('${draft['kind']}', t), 'status': 'active'};
     if (draft['kind'] == 'invoice') {
       final party = '${draft['party'] ?? ''}'.trim();
       if (draft['mode'] == 'credit') {
@@ -513,17 +565,18 @@ class Store extends ChangeNotifier {
   List<Party> get overdue => parties.values.where((p) => p.overdue).toList();
 
   String reminderText(Party p) {
-    final shop = shopName.isEmpty ? i18n.tr('Munshi') : shopName;
-    return i18n.tr('reminder_msg')
+    final l = p.lang;
+    final shop = shopName.isEmpty ? i18n.tr('Munshi', l) : shopName;
+    return i18n.tr('reminder_msg', l)
             .replaceAll('{name}', p.name)
             .replaceAll('{shop}', shop)
             .replaceAll('{amount}', rupees(p.balance))
-            .replaceAll('{due}', p.due.isNotEmpty ? ' (${i18n.tr('due')} ${fmtDue(p.due)})' : '')
+            .replaceAll('{due}', p.due.isNotEmpty ? ' (${i18n.tr('due', l)} ${fmtDue(p.due)})' : '')
             // "Sharma ji" + template's "ji" must not become "Sharma ji ji".
             .replaceAllMapped(RegExp('(${RegExp.escape(p.name)})\\s+(ji|जी)(?=[\\s,।.!]|\$)', caseSensitive: false),
                 (m) => RegExp(r'(\bji|जी)$', caseSensitive: false).hasMatch(p.name) ? p.name : m[0]!) +
         (shopPhone.isNotEmpty ? ' — $shopPhone' : '') +
-        (upi.isNotEmpty ? '\n${i18n.tr('UPI se pay karein')}: ${upiLink(p.balance, shopName)}' : '');
+        (upi.isNotEmpty ? '\n${i18n.tr('UPI se pay karein', l)}: ${upiLink(p.balance, shopName)}' : '');
   }
 
   String statementText(Party p) {

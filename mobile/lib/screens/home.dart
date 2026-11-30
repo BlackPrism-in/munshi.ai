@@ -18,6 +18,7 @@ import 'onboarding.dart';
 import 'party.dart';
 import 'reports.dart';
 import '../sync.dart';
+import '../phase_c.dart';
 
 Future<void> openWhatsApp(String phone, String text) async {
   final d = phone.replaceAll(RegExp(r'\D'), '');
@@ -150,6 +151,7 @@ class _DashboardTabState extends State<DashboardTab> {
           _quick(Icons.keyboard, 'Type', () => textEntry(context)),
         ]),
         SizedBox(height: 12),
+        const CollectCard(),
         SegmentedButton<String>(
           segments: [
             ButtonSegment(value: 'customer', label: Text('${tr('Grahak')} ($nCust)'), icon: Icon(Icons.people_alt_outlined)),
@@ -500,4 +502,39 @@ class CloudTile extends StatelessWidget {
           );
         },
       );
+}
+
+/// Smart collections: who to remind today, why, the time they usually pay, and a reminder in their language.
+class CollectCard extends StatelessWidget {
+  const CollectCard({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final list = collections(limit: 4);
+    if (list.isEmpty) return const SizedBox.shrink();
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 8, 6),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Icon(Icons.campaign_outlined, color: brand, size: 20),
+            const SizedBox(width: 6),
+            Text(tr('Aaj kisse wasooli karein'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+          ]),
+          for (final c in list)
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: Text(c.party.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: Text('${c.why} · ⏰ ${hourText(c.hour)}${c.party.lang.isNotEmpty ? ' · ${langNames[c.party.lang] ?? c.party.lang}' : ''}'),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PartyScreen(partyKey: c.key))),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text(rupees(c.party.balance), style: const TextStyle(color: red, fontWeight: FontWeight.w800)),
+                IconButton(icon: const Icon(Icons.chat, color: Color(0xFF25D366)), tooltip: tr('Remind'), onPressed: () => remindNow(c.party)),
+              ]),
+            ),
+        ]),
+      ),
+    );
+  }
 }

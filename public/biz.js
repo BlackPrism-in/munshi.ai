@@ -449,6 +449,6 @@
       || `<li class="muted">${esc(tr("Recycle bin khaali hai."))}</li>`;
   }
 
-  window.MunshiBiz = { editItem, upiLink, computeBill, fy };
+  window.MunshiBiz = { editItem, upiLink, computeBill, fy, nextNo };
   init();
 })();

@@ -16,10 +16,11 @@ Future<void> loadI18n() async {
   ttsCodes = Map<String, String>.from(j['tts']);
 }
 
-String tr(String key) {
+/// [l] = another language than the app's, e.g. a customer's own language for their reminder.
+String tr(String key, [String? l]) {
   final m = _strings[key];
   if (m is Map) {
-    final v = m[lang];
+    final v = m[(l == null || l.isEmpty) ? lang : l];
     if (v is String && v.isNotEmpty) return v;
   }
   return key;

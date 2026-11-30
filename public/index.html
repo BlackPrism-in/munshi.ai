@@ -62,6 +62,11 @@
           <div class="bars" id="d-bars"></div>
           <div class="legend"><span><i class="lg gave"></i>Udhaar diya</span><span><i class="lg got"></i>Paise mile</span></div>
         </div>
+        <div class="card collect-card">
+          <h3>Aaj kisse wasooli karein</h3>
+          <ul id="d-collect" class="list compact"></ul>
+          <p id="d-collect-empty" class="muted small">Aaj kisi ko yaad dilane ki zaroorat nahi.</p>
+        </div>
         <div class="card">
           <h3>Due nikal gaya</h3>
           <ul id="d-overdue" class="list compact"></ul>
@@ -178,7 +183,7 @@
         </div>
         <label class="muted small">Grahak / Supplier <select id="rr-party"><option value="">Sab grahak, sab entries</option></select></label>
         <div class="kpis" id="rr-summary"></div>
-        <div class="row gap"><button class="primary" id="rr-excel">Excel download</button><button class="ghost" id="rr-pdf">PDF / Print</button><button class="ghost" id="rr-cash">Cashbook Excel</button></div>
+        <div class="row gap"><button class="primary" id="rr-excel">Excel download</button><button class="ghost" id="rr-pdf">PDF / Print</button><button class="ghost" id="rr-cash">Cashbook Excel</button><button class="ghost" id="rr-gstr1">GSTR-1 (CA ke liye)</button><button class="ghost" id="rr-itc">Kharid GST (ITC)</button></div>
         <table class="results" id="rr-table"><thead><tr><th>Date</th><th>Party</th><th>Entry</th><th class="r">Diye</th><th class="r">Mile</th></tr></thead><tbody></tbody></table>
       </div>
       <div class="kpis" id="kpis"></div>
@@ -295,6 +300,10 @@
         <button id="pv-print" class="ghost small-btn">PDF</button>
       </div>
       <label class="pv-phone">Mobile <input id="pv-phone" inputmode="tel" maxlength="15" placeholder="10 digit number"></label>
+      <div class="row gap pv-extra">
+        <label class="pv-phone">Reminder ki bhasha <select id="pv-lang"><option value="">App jaisi</option><option value="hi">हिन्दी</option><option value="en">English</option><option value="bn">বাংলা</option><option value="ne">नेपाली</option><option value="mr">मराठी</option></select></label>
+        <label class="pv-phone" id="pv-limit-row">Credit limit ₹ <input id="pv-limit" type="number" inputmode="numeric" min="0" step="100" placeholder="No limit"></label>
+      </div>
     </div>
     <table class="results ledger">
       <thead><tr><th>Date / entry</th><th class="r gave">Diye</th><th class="r got">Mile</th><th class="r">Balance</th><th></th></tr></thead>
@@ -428,10 +437,11 @@
   </footer>
 
   <script src="benchmark-script.js?v=3"></script>
-  <script src="i18n.js?v=2"></script>
-  <script src="app.js?v=12"></script>
+  <script src="i18n.js?v=3"></script>
+  <script src="app.js?v=13"></script>
   <script src="cloud.js?v=3"></script>
   <script src="profile.js?v=1"></script>
-  <script src="biz.js?v=2"></script>
+  <script src="biz.js?v=3"></script>
+  <script src="phase-c.js?v=1"></script>
 </body>
 </html>

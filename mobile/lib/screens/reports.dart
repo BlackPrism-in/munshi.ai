@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../i18n.dart';
 import '../main.dart';
+import '../phase_c.dart';
 import '../store.dart';
 import 'home.dart';
 
@@ -49,13 +50,21 @@ class _ReportsTabState extends State<ReportsTab> {
     return (rows: rows, bills: bills, cash: cash);
   }
 
-  Future<void> _shareCsv(String name, List<List<Object?>> rows) async {
-    final body = rows.map((r) => r.map((c) => '"${'${c ?? ''}'.replaceAll('"', '""')}"').join(',')).join('\n');
+  Future<void> _shareCsv(String name, List<List<Object?>> rows) => _shareFiles({name: rows}, name);
+
+  Future<void> _shareFiles(Map<String, List<List<Object?>>> files, String text) async {
     final dir = await getTemporaryDirectory();
-    final f = File('${dir.path}/$name');
-    await f.writeAsString('﻿$body');
-    await SharePlus.instance.share(ShareParams(files: [XFile(f.path, mimeType: 'text/csv')], text: name));
+    final out = <XFile>[];
+    for (final MapEntry(key: name, value: rows) in files.entries) {
+      final body = rows.map((r) => r.map((c) => '"${'${c ?? ''}'.replaceAll('"', '""')}"').join(',')).join('\n');
+      final f = File('${dir.path}/$name');
+      await f.writeAsString('﻿$body');
+      out.add(XFile(f.path, mimeType: 'text/csv'));
+    }
+    await SharePlus.instance.share(ShareParams(files: out, text: text));
   }
+
+  void _snack(String s) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
 
   String _iso(int t) => DateFormat('yyyy-MM-dd').format(DateTime.fromMillisecondsSinceEpoch(t));
 
@@ -122,6 +131,16 @@ class _ReportsTabState extends State<ReportsTab> {
             for (final c in all.where((c) => (c['t'] as int) >= a && (c['t'] as int) < b))
               () { bal += c['dir'] == 'in' ? numOf(c['amount']) : -numOf(c['amount']); return [_iso(c['t'] as int), c['dir'] == 'in' ? c['amount'] : '', c['dir'] == 'out' ? c['amount'] : '', c['mode'] ?? 'cash', c['category'] ?? '', c['note'], bal]; }(),
           ]);
+        }),
+        OutlinedButton.icon(icon: const Icon(Icons.account_balance_outlined), label: Text(tr('GSTR-1 (CA ke liye)')), onPressed: () async {
+          final g = gstr1Rows(startOfDay(_from), startOfDay(_to) + 86400000);
+          if (g.bills == 0) return _snack(tr('Is samay mein koi GST bill nahi.'));
+          await _shareFiles({'gstr1-b2b-$from-to-$to.csv': g.b2b, 'gstr1-b2cs-$from-to-$to.csv': g.b2cs, 'gstr1-hsn-$from-to-$to.csv': g.hsn}, 'GSTR-1 $from – $to');
+        }),
+        OutlinedButton.icon(icon: const Icon(Icons.shopping_cart_checkout), label: Text(tr('Kharid GST (ITC)')), onPressed: () async {
+          final rows = itcRows(startOfDay(_from), startOfDay(_to) + 86400000);
+          if (rows.length < 2) return _snack(tr('Is samay mein koi kharid bill nahi.'));
+          await _shareCsv('munshi-purchase-gst-$from-to-$to.csv', rows);
         }),
       ]),
       const SizedBox(height: 12),

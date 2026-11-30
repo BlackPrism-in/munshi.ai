@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../i18n.dart';
 import '../main.dart';
+import '../phase_c.dart';
 import '../store.dart';
 import 'ai_entry.dart';
 import 'home.dart';
@@ -50,12 +51,30 @@ class PartyScreen extends StatelessWidget {
                     if (p.balance > 0 && !p.isSupplier)
                       FilledButton.icon(
                         style: FilledButton.styleFrom(backgroundColor: Color(0xFF25D366), foregroundColor: Colors.black),
-                        onPressed: () => p.phone.isEmpty ? _editPhone(context, p) : openWhatsApp(p.phone, store.reminderText(p)),
+                        onPressed: () => p.phone.isEmpty ? _editPhone(context, p) : remindNow(p),
                         icon: Icon(Icons.chat, size: 18), label: Text(tr('Reminder')),
                       ),
                     OutlinedButton.icon(onPressed: () => openWhatsApp(p.phone, store.statementText(p)), icon: Icon(Icons.share, size: 18), label: Text(tr('Statement'))),
                     OutlinedButton.icon(onPressed: () => voiceEntry(context, party: p.name), icon: Icon(Icons.mic, size: 18), label: Text(tr('Bolo'))),
                     OutlinedButton.icon(onPressed: () => photoEntry(context, khataPage: false, party: p.name), icon: Icon(Icons.receipt_long, size: 18), label: Text(tr('Bill'))),
+                  ]),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    const Icon(Icons.translate, size: 18, color: Colors.black54),
+                    const SizedBox(width: 6),
+                    DropdownButton<String>(
+                      value: p.lang,
+                      underline: const SizedBox.shrink(),
+                      items: [DropdownMenuItem(value: '', child: Text(tr('App jaisi'))), for (final l in langNames.entries) DropdownMenuItem(value: l.key, child: Text(l.value))],
+                      onChanged: (v) { p.lang = v ?? ''; store.save(); },
+                    ),
+                    const Spacer(),
+                    if (!p.isSupplier)
+                      TextButton.icon(
+                        icon: Icon(Icons.speed, size: 18, color: p.overLimit ? red : null),
+                        label: Text(p.limit > 0 ? '${tr('limit')} ${rupees(p.limit)}' : tr('Credit limit'), style: TextStyle(color: p.overLimit ? red : null)),
+                        onPressed: () => _editLimit(context, p),
+                      ),
                   ]),
                 ]),
               ),
@@ -163,6 +182,7 @@ class PartyScreen extends StatelessWidget {
     }, 'manual');
     await store.save();
     if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${tr(dir == 'gave' ? 'Diye' : 'Mile')} ${rupees(a)} ✓')));
+    if (dir == 'gave' && !p.isSupplier && context.mounted) await checkLimits(context, [p.name]);
   }
 
   Future<void> _delete(BuildContext context, Party p, Entry e) async {
@@ -182,5 +202,16 @@ class PartyScreen extends StatelessWidget {
       actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Cancel'))), FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(tr('Save')))],
     ));
     if (ok == true) { p.phone = c.text.trim(); await store.save(); }
+  }
+
+  Future<void> _editLimit(BuildContext context, Party p) async {
+    final c = TextEditingController(text: p.limit > 0 ? p.limit.toStringAsFixed(0) : '');
+    final ok = await showDialog<bool>(context: context, builder: (d) => AlertDialog(
+      title: Text('${tr('Credit limit')} — ${p.name}'),
+      content: TextField(controller: c, autofocus: true, keyboardType: TextInputType.number,
+          decoration: InputDecoration(prefixText: '₹ ', hintText: tr('No limit'), helperText: tr('Isse zyada udhaar par owner se approval'))),
+      actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Cancel'))), FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(tr('Save')))],
+    ));
+    if (ok == true) { p.limit = numOf(c.text).abs(); await store.save(); }
   }
 }

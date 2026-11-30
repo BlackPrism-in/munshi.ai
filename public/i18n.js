@@ -9,7 +9,7 @@
   try { lang = localStorage.getItem(KEY) || "hi"; } catch { /* private mode */ }
 
   const src = new WeakMap(); // node -> original text
-  const tr = (k) => { const m = dict[k]; return (m && m[lang]) || k; };
+  const tr = (k, l) => { const m = dict[k]; return (m && m[l || lang]) || k; };
   const trText = (s) => {
     const t = s.trim();
     if (!t) return s;
