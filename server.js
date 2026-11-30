@@ -1,0 +1,207 @@
+// Munshi server: serves the PWA and turns voice / photos / text into ledger actions with Gemini.
+import express from "express";
+import { GoogleGenAI, Type } from "@google/genai";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PORT = process.env.PORT || 8080;
+const MODEL = process.env.GEMINI_MODEL || "gemini-flash-latest";
+const MOCK = process.env.MOCK === "1" || !process.env.GEMINI_API_KEY;
+
+const ai = MOCK ? null : new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+
+const MAX_IMAGES = 6;
+const MAX_B64 = 8 * 1024 * 1024; // ~6 MB binary per audio/image part
+const RATE_LIMIT = Number(process.env.RATE_LIMIT_PER_MIN || 30);
+
+const log = (level, msg, extra = {}) =>
+  console[level === "error" ? "error" : "log"](JSON.stringify({ level, msg, time: new Date().toISOString(), ...extra }));
+
+const app = express();
+app.disable("x-powered-by");
+app.set("trust proxy", true); // behind Cloud Run / Render / nginx etc.
+
+// Security headers (no external dependency).
+app.use((_req, res, next) => {
+  res.set({
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "microphone=(self), camera=(self), geolocation=()",
+    "Content-Security-Policy":
+      "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'",
+  });
+  next();
+});
+
+// Simple fixed-window rate limit per IP for the AI endpoint.
+const hits = new Map();
+setInterval(() => hits.clear(), 60_000).unref();
+function rateLimit(req, res, next) {
+  const n = (hits.get(req.ip) || 0) + 1;
+  hits.set(req.ip, n);
+  if (n > RATE_LIMIT) return res.status(429).json({ error: "Too many requests. Wait a minute." });
+  next();
+}
+
+app.use(express.json({ limit: "25mb" }));
+// no-cache = revalidate with ETag each load, so a new deploy shows up at once.
+app.use(express.static(path.join(__dirname, "public"), { setHeaders: (res, p) => {
+  res.set("Cache-Control", p.endsWith(".svg") ? "public, max-age=86400" : "no-cache");
+} }));
+
+function validate(body) {
+  const { audio, images = [], text = "" } = body || {};
+  if (typeof text !== "string" || text.length > 2000) return "Text too long.";
+  if (!Array.isArray(images) || images.length > MAX_IMAGES) return `At most ${MAX_IMAGES} photos.`;
+  for (const p of [audio, ...images].filter(Boolean)) {
+    if (typeof p.data !== "string" || p.data.length > MAX_B64) return "A file is too large.";
+    if (p.mimeType && !/^(audio|image)\/[\w.+-]+$/.test(p.mimeType)) return "Unsupported file type.";
+  }
+  if (!audio && !images.length && !text.trim()) return "Send audio, images or text.";
+  return null;
+}
+
+const ACTION_TYPES = [
+  "add_credit",      // customer took goods on udhaar: their balance goes up
+  "record_payment",  // customer paid us: their balance goes down
+  "make_payment",    // we paid a supplier: what we owe goes down
+  "add_purchase",    // we bought stock from a supplier (from a bill or voice)
+  "update_stock",    // stock in (+) or out (-) without money
+  "import_khata",    // one line from a photographed paper khata page: opening balance
+  "query_balance",   // question, no write
+];
+
+const responseSchema = {
+  type: Type.OBJECT,
+  properties: {
+    transcript: { type: Type.STRING, description: "What the user said, verbatim, in the script they spoke (empty if no audio)." },
+    readback: { type: Type.STRING, description: "Short confirmation to speak back to the shopkeeper, in the same language mix they used. Mention party, amount and item." },
+    answer: { type: Type.STRING, description: "For query_balance only: the answer in the user's language. Otherwise empty." },
+    actions: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          type: { type: Type.STRING, enum: ACTION_TYPES },
+          party: { type: Type.STRING, description: "Customer or supplier name as commonly written, e.g. 'Sharma ji'. Reuse an existing name from context when it clearly matches." },
+          item: { type: Type.STRING, description: "Item name in simple English or Hinglish, e.g. 'atta', 'Parle-G'. Empty if none." },
+          qty: { type: Type.NUMBER, description: "Quantity. For update_stock: positive = stock received, negative = sold/used." },
+          unit: { type: Type.STRING, description: "kg, g, litre, packet, piece, box, bag, etc." },
+          amount: { type: Type.NUMBER, description: "Rupees. Exactly as spoken or printed. Never invent; use 0 if unknown." },
+          due_date: { type: Type.STRING, description: "ISO date YYYY-MM-DD if a due date is said (kal = tomorrow). Empty otherwise." },
+          note: { type: Type.STRING },
+          confidence: { type: Type.NUMBER, description: "0 to 1: how sure you are this action is right." },
+          needs_review: { type: Type.BOOLEAN, description: "true if anything is ambiguous, unreadable or missing." },
+        },
+        required: ["type", "party", "amount", "confidence", "needs_review"],
+      },
+    },
+  },
+  required: ["readback", "actions"],
+};
+
+function systemPrompt(ctx) {
+  const today = new Date().toISOString().slice(0, 10);
+  return `You are Munshi, a careful bookkeeper for a small Indian shop or distributor.
+Today is ${today}. The shopkeeper speaks Hindi, Hinglish, Bangla-mix, Nepali-mix or English, often with background noise, and may correct themselves mid-sentence ("nahi nahi, 15 kilo") - always use the corrected value.
+Turn the input (voice, photos, text) into ledger actions.
+Rules:
+- udhaar / baaki / credit diya / le gaya = add_credit. Paise diye / jama / payment aaya / UPI kiya (by customer) = record_payment.
+- A supplier bill photo = add_purchase per bill (amount = bill total) plus item lines as update_stock with positive qty, party = supplier name.
+- If the shopkeeper says they paid part of a bill, also add make_payment for that part.
+- A photographed paper khata / ledger page = one import_khata per customer line with their outstanding balance as amount. Unreadable lines: needs_review=true.
+- Never invent amounts, names or quantities. If missing or unclear, set needs_review=true and say what is unclear in readback.
+- Keep numbers exactly as spoken or printed. "dedh sau" = 150, "dhai hazaar" = 2500, "sava" = 1.25x.
+- A question like "Sharma ji ka kitna baaki hai?" = query_balance; answer it from context balances.
+- readback: one short sentence in the user's language mix, ending with a question like "sahi hai?".
+Existing customers/suppliers with balances (positive = they owe us, negative = we owe them):
+${JSON.stringify(ctx?.parties || []).slice(0, 4000)}
+Existing stock items: ${JSON.stringify(ctx?.items || []).slice(0, 2000)}`;
+}
+
+function mockResult(body) {
+  const hasImage = (body.images || []).length > 0;
+  if (hasImage) {
+    return {
+      transcript: "",
+      readback: "Gupta Traders ka bill: 3 items, total 4,860 rupaye. Sahi hai?",
+      answer: "",
+      actions: [
+        { type: "add_purchase", party: "Gupta Traders", item: "", qty: 0, unit: "", amount: 4860, due_date: "", note: "Bill #2231", confidence: 0.93, needs_review: false },
+        { type: "update_stock", party: "Gupta Traders", item: "atta", qty: 50, unit: "kg", amount: 0, due_date: "", note: "", confidence: 0.95, needs_review: false },
+        { type: "update_stock", party: "Gupta Traders", item: "Parle-G", qty: 24, unit: "packet", amount: 0, due_date: "", note: "", confidence: 0.9, needs_review: false },
+        { type: "update_stock", party: "Gupta Traders", item: "sarson tel", qty: 10, unit: "litre", amount: 0, due_date: "", note: "Quantity smudged", confidence: 0.55, needs_review: true },
+      ],
+    };
+  }
+  const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  return {
+    transcript: body.text || "Sharma ji ko 20 kilo atta udhaar, 1150 rupaye, kal tak",
+    readback: "Sharma ji, 20 kilo atta, 1,150 udhaar, kal tak. Sahi hai?",
+    answer: "",
+    actions: [
+      { type: "add_credit", party: "Sharma ji", item: "atta", qty: 20, unit: "kg", amount: 1150, due_date: tomorrow, note: "", confidence: 0.96, needs_review: false },
+    ],
+  };
+}
+
+app.post("/api/parse", rateLimit, async (req, res) => {
+  const t0 = Date.now();
+  const bad = validate(req.body);
+  if (bad) return res.status(400).json({ error: bad });
+  const { audio, images = [], text = "", context = {} } = req.body;
+  try {
+    if (MOCK) {
+      await new Promise((r) => setTimeout(r, 600));
+      return res.json({ ...mockResult(req.body), latency_ms: Date.now() - t0, model: "mock" });
+    }
+    const parts = [];
+    if (text.trim()) parts.push({ text: `Typed input: ${text}` });
+    if (audio?.data) parts.push({ inlineData: { mimeType: audio.mimeType || "audio/wav", data: audio.data } });
+    for (const img of images.slice(0, 6)) {
+      parts.push({ inlineData: { mimeType: img.mimeType || "image/jpeg", data: img.data } });
+    }
+    if (!text.trim()) parts.push({ text: audio && images.length ? "Use the voice instruction together with the photo(s)." : audio ? "Process this voice entry." : "Process these photo(s)." });
+
+    const result = await ai.models.generateContent({
+      model: MODEL,
+      contents: [{ role: "user", parts }],
+      config: {
+        systemInstruction: systemPrompt(context),
+        responseMimeType: "application/json",
+        responseSchema,
+        temperature: 0.1,
+      },
+    });
+    const parsed = JSON.parse(result.text);
+    if (!Array.isArray(parsed.actions)) parsed.actions = [];
+    const latency_ms = Date.now() - t0;
+    log("info", "parse", { latency_ms, actions: parsed.actions.length, audio: !!audio, images: images.length });
+    res.json({ ...parsed, latency_ms, model: MODEL });
+  } catch (err) {
+    log("error", "parse failed", { err: String(err?.message || err).slice(0, 500) });
+    res.status(502).json({ error: "Munshi could not understand that. Please try again." });
+  }
+});
+
+app.get("/api/health", (_req, res) => res.json({ ok: true, mock: MOCK, model: MOCK ? "mock" : MODEL }));
+
+// Body too large / bad JSON -> clean JSON error.
+app.use((err, _req, res, _next) => {
+  const status = err.status || 500;
+  if (status >= 500) log("error", "unhandled", { err: String(err?.message || err) });
+  res.status(status).json({ error: status === 413 ? "Upload too large." : "Bad request." });
+});
+
+const server = app.listen(PORT, () => {
+  log("info", `Munshi listening on :${PORT}`, { mode: MOCK ? "mock" : "gemini", model: MOCK ? "mock" : MODEL });
+});
+for (const sig of ["SIGTERM", "SIGINT"]) {
+  process.on(sig, () => {
+    log("info", `${sig} received, shutting down`);
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(1), 10_000).unref();
+  });
+}
