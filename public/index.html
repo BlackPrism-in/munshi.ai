@@ -9,15 +9,15 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
   <header class="top">
     <div class="brand">
       <img src="icon.svg" alt="" width="32" height="32">
       <div>
-        <h1>Munshi</h1>
-        <p class="tag">Bolo ya photo lo — khata ho gaya</p>
+        <h1 id="shop-title">Munshi</h1>
+        <p class="tag" id="shop-sub">Bolo ya photo lo — khata ho gaya</p>
       </div>
     </div>
     <div class="totals">
@@ -29,31 +29,67 @@
   <nav class="tabs" role="tablist">
     <button role="tab" data-tab="khata" class="active">Khata</button>
     <button role="tab" data-tab="stock">Stock</button>
-    <button role="tab" data-tab="log">Log</button>
+    <button role="tab" data-tab="reports">Reports</button>
     <button role="tab" data-tab="test">Test</button>
+    <button role="tab" data-tab="more">More</button>
   </nav>
 
   <main>
+    <!-- KHATA -->
     <section id="tab-khata" class="tab active">
-      <input id="search" type="search" placeholder="Naam dhoondo…" aria-label="Search customers">
+      <div class="seg" role="group" aria-label="Customers or suppliers">
+        <button class="active" data-kind="customer">Grahak <span id="n-customer" class="count">0</span></button>
+        <button data-kind="supplier">Supplier <span id="n-supplier" class="count">0</span></button>
+      </div>
+      <div class="row gap">
+        <input id="search" type="search" placeholder="Naam dhoondo…" aria-label="Search">
+        <select id="filter" aria-label="Filter">
+          <option value="all">Sab</option>
+          <option value="due">Baaki wale</option>
+          <option value="overdue">Due nikal gaya</option>
+        </select>
+      </div>
+      <button id="btn-add-party" class="primary wide">+ Naya grahak jodo</button>
+      <form id="add-party" class="card form" hidden>
+        <label>Naam <input id="ap-name" required maxlength="60" autocomplete="off"></label>
+        <label>Mobile (WhatsApp) <input id="ap-phone" inputmode="tel" maxlength="15" autocomplete="off"></label>
+        <label>Opening balance ₹ <input id="ap-open" type="number" inputmode="decimal" placeholder="0"></label>
+        <div class="row gap end"><button type="button" id="ap-cancel" class="ghost">Cancel</button><button class="primary">Save</button></div>
+      </form>
       <ul id="party-list" class="list"></ul>
       <p id="empty-khata" class="empty">Abhi khata khaali hai. Neeche mic dabao aur bolo:<br><em>“Sharma ji ko 20 kilo atta udhaar, 1150, kal tak”</em><br>ya purane khate ke panne ki photo lo.</p>
     </section>
 
+    <!-- STOCK -->
     <section id="tab-stock" class="tab">
+      <form id="stock-form" class="card form inline">
+        <input id="sf-item" placeholder="Item (atta, Maggi…)" required maxlength="40" autocomplete="off">
+        <input id="sf-qty" type="number" inputmode="decimal" placeholder="Qty" required step="any">
+        <input id="sf-unit" placeholder="kg / packet" maxlength="12" autocomplete="off">
+        <button class="ok" data-dir="in" type="submit">+ Aaya</button>
+        <button class="danger" data-dir="out" type="submit">− Gaya</button>
+      </form>
       <ul id="stock-list" class="list"></ul>
-      <p id="empty-stock" class="empty">Stock khaali hai. Supplier ke bill ki photo lo.</p>
+      <p id="empty-stock" class="empty">Stock khaali hai. Supplier ke bill ki photo lo, ya upar se jodo.</p>
     </section>
 
-    <section id="tab-log" class="tab">
-      <ul id="log-list" class="list log"></ul>
-      <div class="row gap">
-        <button id="btn-export-ledger" class="ghost">Export khata (CSV)</button>
-        <button id="btn-sample" class="ghost">Load sample shop</button>
-        <button id="btn-reset" class="ghost danger">Reset all data</button>
-      </div>
+    <!-- REPORTS -->
+    <section id="tab-reports" class="tab">
+      <div class="kpis" id="kpis"></div>
+      <h3>Pichhle 7 din</h3>
+      <table class="results" id="week-table">
+        <thead><tr><th>Din</th><th>Udhaar diya</th><th>Paise mile</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <h3>Sabse zyada baaki</h3>
+      <ul id="top-dues" class="list compact"></ul>
+      <h3>Due nikal gaya</h3>
+      <ul id="overdue-list" class="list compact"></ul>
+      <p id="empty-overdue" class="muted small">Koi overdue nahi.</p>
+      <div class="row gap"><button id="btn-export-ledger" class="ghost">Export khata (CSV)</button></div>
     </section>
 
+    <!-- TEST -->
     <section id="tab-test" class="tab">
       <h2>Speed test: Munshi vs tap-and-type</h2>
       <p class="muted">Each tester enters the same script in both apps. Half start with Munshi, half with the other app. Timer runs from <b>Start</b> to <b>Saved</b>.</p>
@@ -92,7 +128,60 @@
         <button id="b-clear" class="ghost danger">Clear results</button>
       </div>
     </section>
+
+    <!-- MORE -->
+    <section id="tab-more" class="tab">
+      <h2>Dukaan ki jaankari</h2>
+      <form id="shop-form" class="card form">
+        <label>Dukaan ka naam <input id="s-name" maxlength="60" placeholder="Sharma Kirana Store"></label>
+        <label>Maalik ka naam <input id="s-owner" maxlength="60"></label>
+        <label>Mobile <input id="s-phone" inputmode="tel" maxlength="15"></label>
+        <div class="row end"><button class="primary">Save</button></div>
+      </form>
+      <h3>Saari entries (log)</h3>
+      <ul id="log-list" class="list log"></ul>
+      <div class="row gap">
+        <button id="btn-sample" class="ghost">Load sample shop</button>
+        <button id="btn-reset" class="ghost danger">Reset all data</button>
+      </div>
+      <p class="muted small">Aapka khata isi phone par rehta hai. Backup ke liye Reports → Export karein.</p>
+    </section>
   </main>
+
+  <!-- Party detail -->
+  <section id="party-view" class="party-view" hidden aria-label="Party ledger">
+    <div class="pv-head">
+      <button id="pv-back" class="icon-btn" aria-label="Back">←</button>
+      <div class="pv-title">
+        <div id="pv-name" class="party-name"></div>
+        <div id="pv-meta" class="party-sub"></div>
+      </div>
+      <a id="pv-call" class="icon-btn" aria-label="Call">📞</a>
+    </div>
+    <div class="pv-balance card">
+      <div><span id="pv-bal-label" class="lbl"></span><strong id="pv-bal"></strong></div>
+      <div class="row gap">
+        <a id="pv-remind" class="wa" target="_blank" rel="noopener">WhatsApp reminder</a>
+        <button id="pv-share" class="ghost small-btn">Statement share</button>
+        <button id="pv-print" class="ghost small-btn">PDF</button>
+      </div>
+      <label class="pv-phone">Mobile <input id="pv-phone" inputmode="tel" maxlength="15" placeholder="10 digit number"></label>
+    </div>
+    <table class="results ledger">
+      <thead><tr><th>Date / entry</th><th class="r gave">Diye</th><th class="r got">Mile</th><th class="r">Balance</th><th></th></tr></thead>
+      <tbody id="pv-entries"></tbody>
+    </table>
+    <p id="pv-empty" class="empty">Koi entry nahi.</p>
+    <form id="pv-form" class="pv-form">
+      <input id="pv-amt" type="number" inputmode="decimal" min="0" step="any" placeholder="₹ amount" required>
+      <input id="pv-note" placeholder="Note (item, bill no.)" maxlength="80" autocomplete="off">
+      <input id="pv-date" type="date" aria-label="Date">
+      <div class="pv-btns">
+        <button type="submit" class="gave-btn" data-dir="gave" id="pv-gave">Diye (You gave)</button>
+        <button type="submit" class="got-btn" data-dir="got" id="pv-got">Mile (You got)</button>
+      </div>
+    </form>
+  </section>
 
   <!-- Confirmation sheet -->
   <div id="sheet" class="sheet" hidden>
@@ -136,7 +225,7 @@
     <p id="status" class="status">Mic dabao aur bolo</p>
   </footer>
 
-  <script src="benchmark-script.js"></script>
-  <script src="app.js"></script>
+  <script src="benchmark-script.js?v=3"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>

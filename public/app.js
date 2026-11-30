@@ -1,16 +1,23 @@
 /* Munshi PWA: voice + photo + text -> confirmed ledger entries.
-   Ledger is local-first (on the device). The server only runs the AI step. */
+   Ledger is local-first (on the device). The server only runs the AI step.
+   Every entry stores the exact balance and stock change it made, so deleting it reverses it exactly. */
 (() => {
   "use strict";
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => [...document.querySelectorAll(s)];
-  const STORE_KEY = "munshi.v1";
+  const STORE_KEY = "munshi.v2";
+  const DAY = 864e5;
   const fmt = (n) => "₹" + Math.round(Math.abs(Number(n) || 0)).toLocaleString("en-IN");
   const keyOf = (name) => String(name || "").trim().toLowerCase().replace(/\s+/g, " ");
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const todayISO = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  const dateStr = (t) => new Date(t).toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+  const fmtDue = (d) => d ? new Date(d + "T12:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "";
+  const startOfDay = (t = Date.now()) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
 
   // ---------- Store ----------
-  const blank = () => ({ parties: {}, items: {}, log: [], bench: [] });
+  const blank = () => ({ v: 2, shop: { name: "", owner: "", phone: "" }, parties: {}, items: {}, log: [], bench: [] });
   let db = load();
   function load() {
     try { return { ...blank(), ...JSON.parse(localStorage.getItem(STORE_KEY) || "{}") }; }
@@ -22,115 +29,297 @@
   }
 
   const LABEL = {
-    add_credit: "Udhaar", record_payment: "Payment mila", make_payment: "Supplier ko diya",
-    add_purchase: "Kharida (bill)", update_stock: "Stock", import_khata: "Purana khata", query_balance: "Sawaal",
+    add_credit: "Udhaar diya", record_payment: "Payment mila", make_payment: "Supplier ko diya",
+    add_purchase: "Maal liya", update_stock: "Stock", import_khata: "Purana baaki", query_balance: "Sawaal",
+    gave: "Diye", got: "Mile",
   };
+  const SUPPLIER_TYPES = new Set(["add_purchase", "make_payment"]);
 
-  function party(name) {
+  function party(name, kind = "customer") {
     const k = keyOf(name);
     if (!k) return null;
-    if (!db.parties[k]) db.parties[k] = { name: String(name).trim(), phone: "", balance: 0, entries: [] };
+    if (!db.parties[k]) db.parties[k] = { name: String(name).trim(), phone: "", kind, balance: 0, entries: [], created: Date.now() };
     return db.parties[k];
   }
-  function stock(item, unit, delta) {
+  function recompute(p) { p.balance = Math.round(p.entries.reduce((s, e) => s + (e.delta || 0), 0) * 100) / 100; }
+  function stockMove(item, unit, delta) {
     const k = keyOf(item);
-    if (!k || !delta) return;
+    if (!k || !delta) return null;
     const it = db.items[k] || (db.items[k] = { name: String(item).trim(), unit: unit || "", qty: 0 });
     if (unit && !it.unit) it.unit = unit;
     it.qty = Math.round((it.qty + delta) * 1000) / 1000;
+    return { key: k, delta };
   }
 
+  // Apply one action. Returns the entry written (or null).
   function apply(a, source) {
     const amt = Math.abs(Number(a.amount) || 0);
     const qty = Number(a.qty) || 0;
-    const p = a.party ? party(a.party) : null;
-    let delta = 0;
+    let delta = 0, stock = null;
     switch (a.type) {
-      case "add_credit": delta = amt; if (a.item && qty) stock(a.item, a.unit, -Math.abs(qty)); break;
+      case "add_credit": delta = amt; if (a.item && qty) stock = stockMove(a.item, a.unit, -Math.abs(qty)); break;
       case "record_payment": delta = -amt; break;
       case "make_payment": delta = amt; break;
       case "add_purchase": delta = -amt; break;
       case "import_khata": delta = Number(a.amount) || 0; break;
-      case "update_stock": stock(a.item, a.unit, qty); break;
-      default: return;
+      case "update_stock": stock = stockMove(a.item, a.unit, qty); break;
+      case "gave": delta = amt; break;   // manual "You gave"
+      case "got": delta = -amt; break;   // manual "You got"
+      default: return null;
     }
-    const t = Date.now();
-    if (p && (delta || a.type === "update_stock" || a.type === "add_purchase")) {
-      p.balance = Math.round((p.balance + delta) * 100) / 100;
-      p.entries.unshift({ t, type: a.type, amount: amt, item: a.item || "", qty, unit: a.unit || "", due: a.due_date || "", note: a.note || "" });
-    }
-    db.log.unshift({ t, ...a, source });
-    db.log = db.log.slice(0, 1000);
+    const t = a.t || Date.now();
+    const entry = { id: uid(), t, type: a.type, amount: amt, delta, item: a.item || "", qty, unit: a.unit || "", due: a.due_date || "", note: a.note || "", source, stock };
+    const p = a.party ? party(a.party, SUPPLIER_TYPES.has(a.type) ? "supplier" : "customer") : null;
+    if (p) { p.entries.push(entry); recompute(p); entry.party = p.name; }
+    db.log.unshift({ ...entry, party: p?.name || "" });
+    db.log = db.log.slice(0, 2000);
+    return entry;
+  }
+
+  function deleteEntry(pk, id) {
+    const p = db.parties[pk];
+    const e = p?.entries.find((x) => x.id === id);
+    if (!e) return;
+    if (e.stock && db.items[e.stock.key]) db.items[e.stock.key].qty = Math.round((db.items[e.stock.key].qty - e.stock.delta) * 1000) / 1000;
+    p.entries = p.entries.filter((x) => x.id !== id);
+    db.log = db.log.filter((x) => x.id !== id);
+    recompute(p); save(); render();
+  }
+
+  // ---------- Derived ----------
+  const dueOf = (p) => p.balance > 0 ? p.entries.filter((e) => e.due && e.delta > 0).map((e) => e.due).sort().at(-1) || "" : "";
+  const isOverdue = (p) => { const d = dueOf(p); return !!d && d < todayISO() && p.balance > 0; };
+  function balanceWords(p) {
+    if (p.kind === "supplier") return p.balance < 0 ? ["dene hain", "pay"] : p.balance > 0 ? ["advance diya", "recv"] : ["hisaab saaf", ""];
+    return p.balance > 0 ? ["lene hain", "recv"] : p.balance < 0 ? ["advance mila", "pay"] : ["hisaab saaf", ""];
+  }
+  function waText(p) {
+    const shop = db.shop.name || "aapki dukaan";
+    const d = dueOf(p);
+    return `Namaste ${p.name} ji, ${shop} mein aapka ${fmt(p.balance)} baaki hai${d ? ` (due ${fmtDue(d)})` : ""}. Kripya jaldi jama karein. Dhanyavaad!${db.shop.phone ? " — " + db.shop.phone : ""}`;
+  }
+  function waLink(p, text) {
+    const num = String(p.phone || "").replace(/\D/g, "");
+    const to = num.length === 10 ? "91" + num : num;
+    return `https://wa.me/${to}?text=${encodeURIComponent(text)}`;
   }
 
   // ---------- Render ----------
+  let kind = "customer";
+  let openParty = null;
+
   function render() {
     let recv = 0, pay = 0;
     for (const p of Object.values(db.parties)) { if (p.balance > 0) recv += p.balance; else pay -= p.balance; }
     $("#tot-recv").textContent = fmt(recv);
     $("#tot-pay").textContent = fmt(pay);
+    $("#shop-title").textContent = db.shop.name || "Munshi";
+    $("#shop-sub").textContent = db.shop.name ? "Munshi · AI khata" : "Bolo ya photo lo — khata ho gaya";
 
-    const q = keyOf($("#search").value);
-    const parties = Object.entries(db.parties)
+    const all = Object.entries(db.parties);
+    $("#n-customer").textContent = all.filter(([, p]) => p.kind !== "supplier").length;
+    $("#n-supplier").textContent = all.filter(([, p]) => p.kind === "supplier").length;
+    $("#btn-add-party").textContent = kind === "supplier" ? "+ Naya supplier jodo" : "+ Naya grahak jodo";
+
+    const q = keyOf($("#search").value), f = $("#filter").value;
+    const parties = all
+      .filter(([, p]) => (p.kind === "supplier") === (kind === "supplier"))
       .filter(([k]) => !q || k.includes(q))
-      .sort((a, b) => Math.abs(b[1].balance) - Math.abs(a[1].balance));
+      .filter(([, p]) => f === "all" || (f === "due" ? Math.abs(p.balance) > 0 : isOverdue(p)))
+      .sort((a, b) => (b[1].entries.at(-1)?.t || b[1].created) - (a[1].entries.at(-1)?.t || a[1].created));
     $("#party-list").innerHTML = parties.map(([k, p]) => {
-      const cls = p.balance > 0 ? "recv" : p.balance < 0 ? "pay" : "";
-      const what = p.balance > 0 ? "lene hain" : p.balance < 0 ? "dene hain" : "hisaab saaf";
-      const last = p.entries[0];
-      const due = p.entries.find((e) => e.due && e.type === "add_credit")?.due;
-      return `<li data-k="${esc(k)}">
-        <div class="party-head">
-          <div><div class="party-name">${esc(p.name)}</div>
-            <div class="party-sub">${last ? esc(LABEL[last.type]) + " · " + new Date(last.t).toLocaleDateString("en-IN") : ""}${due ? " · due " + esc(due) : ""}</div></div>
-          <div class="amt ${cls}">${fmt(p.balance)} <span class="party-sub">${what}</span></div>
-        </div>
-        <div class="party-body">
-          ${p.entries.slice(0, 12).map((e) => `<div class="entry"><span>${esc(LABEL[e.type] || e.type)}${e.item ? " · " + esc(e.item) + (e.qty ? " " + esc(Math.abs(e.qty)) + " " + esc(e.unit) : "") : ""}</span><span>${e.amount ? fmt(e.amount) : ""}</span></div>`).join("")}
-          <div class="row gap party-actions">
-            <input class="phone" inputmode="tel" placeholder="WhatsApp number" value="${esc(p.phone)}" aria-label="Phone for ${esc(p.name)}">
-            ${p.balance > 0 ? `<a class="wa" target="_blank" rel="noopener" href="${waLink(p)}">WhatsApp reminder</a>` : ""}
-          </div>
-        </div>
+      const [what, cls] = balanceWords(p);
+      const last = p.entries.at(-1);
+      const od = isOverdue(p);
+      return `<li class="party-row" data-k="${esc(k)}" tabindex="0">
+        <span class="avatar">${esc(p.name.slice(0, 1).toUpperCase())}</span>
+        <div class="grow"><div class="party-name">${esc(p.name)}</div>
+          <div class="party-sub">${last ? esc(LABEL[last.type] || last.type) + " · " + dateStr(last.t) : "Nayi entry nahi"}${od ? ' · <span class="chip warn">due nikal gaya</span>' : dueOf(p) ? " · due " + esc(fmtDue(dueOf(p))) : ""}</div></div>
+        <div class="amt ${cls}">${fmt(p.balance)}<div class="party-sub">${what}</div></div>
       </li>`;
     }).join("");
-    $("#empty-khata").hidden = parties.length > 0 || !!q;
+    $("#empty-khata").hidden = all.length > 0;
 
-    const items = Object.values(db.items).sort((a, b) => a.name.localeCompare(b.name));
-    $("#stock-list").innerHTML = items.map((i) =>
-      `<li><div class="party-head"><span class="party-name">${esc(i.name)}</span><span class="amt ${i.qty < 5 ? "recv" : ""}">${esc(i.qty)} ${esc(i.unit)}${i.qty < 5 ? " · kam hai" : ""}</span></div></li>`).join("");
+    const items = Object.entries(db.items).sort((a, b) => a[1].name.localeCompare(b[1].name));
+    $("#stock-list").innerHTML = items.map(([k, i]) =>
+      `<li class="party-row" data-item="${esc(k)}"><span class="avatar">${esc(i.name.slice(0, 1).toUpperCase())}</span><div class="grow party-name">${esc(i.name)}</div>
+       <span class="amt ${i.qty < 5 ? "recv" : ""}">${esc(i.qty)} ${esc(i.unit)}${i.qty < 5 ? '<div class="party-sub">kam hai</div>' : ""}</span></li>`).join("");
     $("#empty-stock").hidden = items.length > 0;
 
     $("#log-list").innerHTML = db.log.slice(0, 100).map((l) =>
       `<li><b>${esc(LABEL[l.type] || l.type)}</b> · ${esc(l.party || "")} ${l.amount ? fmt(l.amount) : ""} ${l.item ? "· " + esc(l.item) + " " + esc(l.qty || "") + " " + esc(l.unit || "") : ""}
-       <div class="party-sub">${new Date(l.t).toLocaleString("en-IN")} · via ${esc(l.source)}</div></li>`).join("");
+       <div class="party-sub">${new Date(l.t).toLocaleString("en-IN")} · via ${esc(l.source)}</div></li>`).join("") || '<li class="muted">Abhi koi entry nahi.</li>';
+
+    $("#s-name").value = db.shop.name; $("#s-owner").value = db.shop.owner; $("#s-phone").value = db.shop.phone;
+    renderReports();
     renderBench();
+    if (openParty) renderParty();
   }
 
-  function waLink(p) {
-    const msg = `Namaste ${p.name}, aapka ${fmt(p.balance)} baaki hai. Kripya jaldi jama karein. Dhanyavaad! — sent via Munshi`;
-    const num = String(p.phone || "").replace(/\D/g, "");
-    const to = num.length === 10 ? "91" + num : num;
-    return `https://wa.me/${to}?text=${encodeURIComponent(msg)}`;
+  function renderReports() {
+    const entries = Object.values(db.parties).flatMap((p) => p.entries.map((e) => ({ ...e, kind: p.kind })));
+    const cust = entries.filter((e) => e.kind !== "supplier");
+    const sum = (arr) => arr.reduce((s, e) => s + e.amount, 0);
+    const t0 = startOfDay(), m0 = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
+    const gave = (from) => sum(cust.filter((e) => e.t >= from && e.delta > 0 && e.type !== "import_khata"));
+    const got = (from) => sum(cust.filter((e) => e.t >= from && e.delta < 0));
+    const recv = Object.values(db.parties).reduce((s, p) => s + Math.max(0, p.balance), 0);
+    const overdue = Object.values(db.parties).filter(isOverdue);
+    const kpis = [
+      ["Aaj udhaar diya", fmt(gave(t0)), "recv"], ["Aaj paise mile", fmt(got(t0)), "pay"],
+      ["Is mahine mile", fmt(got(m0)), "pay"], ["Kul lene hain", fmt(recv), "recv"],
+      ["Overdue grahak", String(overdue.length), overdue.length ? "recv" : ""],
+      ["Overdue rakam", fmt(overdue.reduce((s, p) => s + p.balance, 0)), "recv"],
+    ];
+    $("#kpis").innerHTML = kpis.map(([l, v, c]) => `<div class="kpi"><span class="lbl">${l}</span><strong class="${c}">${v}</strong></div>`).join("");
+
+    const rows = [];
+    for (let i = 6; i >= 0; i--) {
+      const a = startOfDay() - i * DAY, b = a + DAY;
+      const inDay = cust.filter((e) => e.t >= a && e.t < b);
+      rows.push(`<tr><td>${i === 0 ? "Aaj" : dateStr(a)}</td><td class="recv">${fmt(sum(inDay.filter((e) => e.delta > 0 && e.type !== "import_khata")))}</td><td class="pay">${fmt(sum(inDay.filter((e) => e.delta < 0)))}</td></tr>`);
+    }
+    $("#week-table tbody").innerHTML = rows.join("");
+
+    const top = Object.entries(db.parties).filter(([, p]) => p.balance > 0).sort((a, b) => b[1].balance - a[1].balance).slice(0, 5);
+    $("#top-dues").innerHTML = top.map(([k, p]) => `<li class="party-row" data-k="${esc(k)}"><div class="grow party-name">${esc(p.name)}</div><span class="amt recv">${fmt(p.balance)}</span></li>`).join("") || '<li class="muted">Koi baaki nahi.</li>';
+    $("#overdue-list").innerHTML = overdue.map((p) =>
+      `<li class="party-row" data-k="${esc(keyOf(p.name))}"><div class="grow"><div class="party-name">${esc(p.name)}</div><div class="party-sub">due ${esc(fmtDue(dueOf(p)))}</div></div>
+       <span class="amt recv">${fmt(p.balance)}</span><a class="wa" target="_blank" rel="noopener" href="${waLink(p, waText(p))}">Remind</a></li>`).join("");
+    $("#empty-overdue").hidden = overdue.length > 0;
   }
 
-  $("#party-list").addEventListener("click", (e) => {
-    const li = e.target.closest("li");
-    if (!li || e.target.closest(".party-body")) return;
-    li.classList.toggle("open");
+  // ---------- Party detail ----------
+  function showParty(k) {
+    if (!db.parties[k]) return;
+    openParty = k;
+    $("#party-view").hidden = false;
+    document.body.classList.add("pv-open");
+    $("#pv-date").value = todayISO();
+    renderParty();
+    window.scrollTo(0, 0);
+  }
+  function closeParty() { openParty = null; $("#party-view").hidden = true; document.body.classList.remove("pv-open"); render(); }
+  function renderParty() {
+    const p = db.parties[openParty];
+    if (!p) return closeParty();
+    const [what, cls] = balanceWords(p);
+    $("#pv-name").textContent = p.name;
+    $("#pv-meta").textContent = `${p.kind === "supplier" ? "Supplier" : "Grahak"} · ${p.entries.length} entries${dueOf(p) ? " · due " + fmtDue(dueOf(p)) : ""}`;
+    $("#pv-bal-label").textContent = what;
+    const bal = $("#pv-bal"); bal.textContent = fmt(p.balance); bal.className = "amt big " + cls;
+    $("#pv-phone").value = p.phone || "";
+    const call = $("#pv-call");
+    call.hidden = !p.phone; if (p.phone) call.href = "tel:" + String(p.phone).replace(/[^\d+]/g, "");
+    const remind = $("#pv-remind");
+    remind.hidden = !(p.balance > 0 && p.kind !== "supplier");
+    remind.href = waLink(p, waText(p));
+    $("#pv-gave").textContent = p.kind === "supplier" ? "Paise diye (You gave)" : "Udhaar diya (You gave)";
+    $("#pv-got").textContent = p.kind === "supplier" ? "Maal liya (You got)" : "Paise mile (You got)";
+
+    let run = 0;
+    const withRun = [...p.entries].sort((a, b) => a.t - b.t).map((e) => ({ e, run: (run = Math.round((run + e.delta) * 100) / 100) }));
+    $("#pv-entries").innerHTML = withRun.reverse().map(({ e, run }) => `
+      <tr>
+        <td><div>${dateStr(e.t)} · <span class="muted">${esc(LABEL[e.type] || e.type)}</span></div>
+          <div class="party-sub">${[e.item && `${e.item}${e.qty ? " " + Math.abs(e.qty) + " " + e.unit : ""}`, e.note, e.due && "due " + fmtDue(e.due), "via " + e.source].filter(Boolean).map(esc).join(" · ")}</div></td>
+        <td class="r recv">${e.delta > 0 ? fmt(e.delta) : ""}</td>
+        <td class="r pay">${e.delta < 0 ? fmt(e.delta) : ""}</td>
+        <td class="r">${fmt(run)}</td>
+        <td><button class="icon-btn del" data-id="${esc(e.id)}" aria-label="Delete entry">✕</button></td>
+      </tr>`).join("");
+    $("#pv-empty").hidden = p.entries.length > 0;
+  }
+  function statementText(p) {
+    const lines = [...p.entries].sort((a, b) => b.t - a.t).slice(0, 15).map((e) =>
+      `${dateStr(e.t)}  ${e.delta > 0 ? "Diye" : "Mile"} ${fmt(e.delta)}${e.item ? " (" + e.item + ")" : ""}`);
+    return `*${db.shop.name || "Khata"} — ${p.name}*\n${lines.join("\n")}\n\n*Baaki: ${fmt(p.balance)}* (${balanceWords(p)[0]})\n— Munshi se bheja gaya`;
+  }
+
+  $("#pv-back").addEventListener("click", closeParty);
+  $("#pv-entries").addEventListener("click", (e) => {
+    const b = e.target.closest(".del");
+    if (b && confirm("Yeh entry delete karein? Balance aur stock wapas ho jayega.")) { deleteEntry(openParty, b.dataset.id); toast("Entry delete ho gayi"); }
   });
-  $("#party-list").addEventListener("change", (e) => {
-    if (!e.target.classList.contains("phone")) return;
-    const k = e.target.closest("li").dataset.k;
-    db.parties[k].phone = e.target.value.trim();
-    save(); render();
-    $(`#party-list li[data-k="${CSS.escape(k)}"]`)?.classList.add("open");
+  $("#pv-phone").addEventListener("change", (e) => { db.parties[openParty].phone = e.target.value.trim(); save(); renderParty(); });
+  $("#pv-share").addEventListener("click", async () => {
+    const p = db.parties[openParty]; const text = statementText(p);
+    if (navigator.share) { try { await navigator.share({ text }); return; } catch { /* fall through */ } }
+    window.open(waLink(p, text), "_blank", "noopener");
   });
+  $("#pv-print").addEventListener("click", () => window.print());
+  let pvDir = "gave";
+  $("#pv-gave").addEventListener("click", () => (pvDir = "gave"));
+  $("#pv-got").addEventListener("click", () => (pvDir = "got"));
+  $("#pv-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const p = db.parties[openParty];
+    const amt = Number($("#pv-amt").value);
+    if (!(amt > 0)) return toast("Rakam likho");
+    const d = $("#pv-date").value;
+    const t = d && d !== todayISO() ? new Date(d + "T12:00:00").getTime() : Date.now();
+    apply({ type: pvDir, party: p.name, amount: amt, note: $("#pv-note").value.trim(), t }, "manual");
+    save();
+    $("#pv-amt").value = ""; $("#pv-note").value = "";
+    render(); toast(`${pvDir === "gave" ? "Diye" : "Mile"} ${fmt(amt)} ✓`);
+  });
+
+  // ---------- Khata list events ----------
+  const openFromList = (e) => { const li = e.target.closest("[data-k]"); if (li && !e.target.closest("a")) showParty(li.dataset.k); };
+  $("#party-list").addEventListener("click", openFromList);
+  $("#party-list").addEventListener("keydown", (e) => { if (e.key === "Enter") openFromList(e); });
+  $("#top-dues").addEventListener("click", openFromList);
+  $("#overdue-list").addEventListener("click", openFromList);
   $("#search").addEventListener("input", render);
+  $("#filter").addEventListener("change", render);
+  $$(".seg button").forEach((b) => b.addEventListener("click", () => {
+    kind = b.dataset.kind;
+    $$(".seg button").forEach((x) => x.classList.toggle("active", x === b));
+    render();
+  }));
+  $("#btn-add-party").addEventListener("click", () => { $("#add-party").hidden = false; $("#ap-name").focus(); });
+  $("#ap-cancel").addEventListener("click", () => { $("#add-party").hidden = true; });
+  $("#add-party").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = $("#ap-name").value.trim();
+    if (!name) return;
+    if (db.parties[keyOf(name)]) { toast("Yeh naam pehle se hai"); return showParty(keyOf(name)); }
+    const p = party(name, kind);
+    p.phone = $("#ap-phone").value.trim();
+    const open = Number($("#ap-open").value) || 0;
+    if (open) apply({ type: "import_khata", party: name, amount: kind === "supplier" ? -Math.abs(open) : open, note: "Opening balance" }, "manual");
+    save();
+    $("#add-party").reset(); $("#add-party").hidden = true;
+    render(); showParty(keyOf(name));
+  });
   $$(".tabs button").forEach((b) => b.addEventListener("click", () => {
+    if (openParty) closeParty();
     $$(".tabs button").forEach((x) => x.classList.toggle("active", x === b));
     $$(".tab").forEach((t) => t.classList.toggle("active", t.id === "tab-" + b.dataset.tab));
   }));
+
+  // ---------- Stock (manual) ----------
+  let stockDir = "in";
+  $$("#stock-form button").forEach((b) => b.addEventListener("click", () => (stockDir = b.dataset.dir)));
+  $("#stock-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const qty = Math.abs(Number($("#sf-qty").value) || 0);
+    if (!qty) return;
+    apply({ type: "update_stock", item: $("#sf-item").value.trim(), qty: stockDir === "in" ? qty : -qty, unit: $("#sf-unit").value.trim() }, "manual");
+    save(); $("#stock-form").reset(); render(); toast("Stock update ho gaya ✓");
+  });
+  $("#stock-list").addEventListener("click", (e) => {
+    const li = e.target.closest("[data-item]"); if (!li) return;
+    const it = db.items[li.dataset.item];
+    $("#sf-item").value = it.name; $("#sf-unit").value = it.unit; $("#sf-qty").focus();
+  });
+
+  // ---------- Settings ----------
+  $("#shop-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    db.shop = { name: $("#s-name").value.trim(), owner: $("#s-owner").value.trim(), phone: $("#s-phone").value.trim() };
+    save(); render(); toast("Dukaan ki jaankari save ho gayi ✓");
+  });
 
   // ---------- UI helpers ----------
   let toastTimer;
@@ -251,10 +440,12 @@
   let pending = null;
   let corrections = 0; // re-records / edits within one benchmark entry
   function context() {
-    return {
-      parties: Object.values(db.parties).slice(0, 200).map((p) => ({ name: p.name, balance: p.balance })),
+    const ctx = {
+      parties: Object.values(db.parties).slice(0, 200).map((p) => ({ name: p.name, kind: p.kind, balance: p.balance })),
       items: Object.values(db.items).slice(0, 200).map((i) => ({ name: i.name, unit: i.unit, qty: i.qty })),
     };
+    if (openParty) ctx.current_party = db.parties[openParty]?.name;
+    return ctx;
   }
   async function submit({ audio, text = "" }) {
     mic.classList.add("busy");
@@ -267,6 +458,8 @@
       });
       const out = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(out.error || "Server error");
+      // Inside a party's page, an entry with no name belongs to that party.
+      if (openParty) for (const a of out.actions || []) if (!a.party && a.type !== "update_stock") a.party = db.parties[openParty].name;
       pending = { ...out, source };
       openSheet();
       status("Mic dabao aur bolo");
@@ -311,7 +504,7 @@
       const a = { ...pending.actions[li.dataset.i] };
       if (a.type === "query_balance") return;
       li.querySelectorAll("input[data-f]").forEach((inp) => { a[inp.dataset.f] = inp.type === "number" ? Number(inp.value) : inp.value; });
-      apply(a, pending.source); n++;
+      if (apply(a, pending.source)) n++;
     });
     save();
     photos = []; renderPhotos();
@@ -325,28 +518,37 @@
   function download(name, rows) {
     const csv = rows.map((r) => r.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" }));
     a.download = name; a.click();
   }
   $("#btn-export-ledger").addEventListener("click", () =>
-    download("munshi-khata.csv", [["time", "type", "party", "amount", "item", "qty", "unit", "due", "source"],
-      ...db.log.map((l) => [new Date(l.t).toISOString(), l.type, l.party, l.amount, l.item, l.qty, l.unit, l.due_date, l.source])]));
+    download("munshi-khata.csv", [["date", "party", "kind", "entry", "gave", "got", "item", "qty", "unit", "due", "note", "source"],
+      ...Object.values(db.parties).flatMap((p) => p.entries.map((e) => [new Date(e.t).toISOString().slice(0, 10), p.name, p.kind, LABEL[e.type] || e.type,
+        e.delta > 0 ? e.delta : "", e.delta < 0 ? -e.delta : "", e.item, e.qty || "", e.unit, e.due, e.note, e.source]))]));
   $("#btn-reset").addEventListener("click", () => {
     if (!confirm("Saara khata, stock aur test results mit jayenge. Pakka?")) return;
     db = blank(); save(); render();
   });
   $("#btn-sample").addEventListener("click", () => {
-    const tomorrow = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+    const iso = (d) => new Date(Date.now() + d * DAY).toISOString().slice(0, 10);
+    const ago = (d) => Date.now() - d * DAY;
+    db.shop = db.shop.name ? db.shop : { name: "Sharma Kirana Store", owner: "Rakesh Sharma", phone: "" };
     [
-      { type: "import_khata", party: "Sharma ji", amount: 2340 },
-      { type: "import_khata", party: "Rekha didi", amount: 780 },
-      { type: "import_khata", party: "Thapa ji", amount: 1520 },
-      { type: "add_purchase", party: "Gupta Traders", amount: 4860 },
-      { type: "update_stock", item: "atta", qty: 50, unit: "kg" },
-      { type: "update_stock", item: "chawal", qty: 40, unit: "kg" },
-      { type: "update_stock", item: "Parle-G", qty: 24, unit: "packet" },
-      { type: "update_stock", item: "sarson tel", qty: 3, unit: "litre" },
-      { type: "add_credit", party: "Ramesh", amount: 210, item: "Parle-G", qty: 2, unit: "packet", due_date: tomorrow },
+      { type: "import_khata", party: "Sharma ji", amount: 2340, t: ago(9), note: "Purana khata" },
+      { type: "add_credit", party: "Sharma ji", amount: 1150, item: "atta", qty: 20, unit: "kg", due_date: iso(-2), t: ago(5) },
+      { type: "record_payment", party: "Sharma ji", amount: 1000, t: ago(1) },
+      { type: "import_khata", party: "Rekha didi", amount: 780, t: ago(9) },
+      { type: "record_payment", party: "Rekha didi", amount: 500, t: ago(0) },
+      { type: "add_credit", party: "Thapa ji", amount: 1520, item: "chawal", qty: 25, unit: "kg", due_date: iso(-1), t: ago(6) },
+      { type: "add_credit", party: "Ramesh", amount: 210, item: "Parle-G", qty: 2, unit: "packet", due_date: iso(3), t: ago(0) },
+      { type: "add_credit", party: "Ali bhai", amount: 900, item: "aloo", qty: 1, unit: "bori", t: ago(3) },
+      { type: "update_stock", item: "atta", qty: 70, unit: "kg", t: ago(8) },
+      { type: "update_stock", item: "chawal", qty: 60, unit: "kg", t: ago(8) },
+      { type: "update_stock", item: "Parle-G", qty: 24, unit: "packet", t: ago(8) },
+      { type: "update_stock", item: "sarson tel", qty: 3, unit: "litre", t: ago(8) },
+      { type: "update_stock", item: "aloo", qty: 6, unit: "bori", t: ago(8) },
+      { type: "add_purchase", party: "Gupta Traders", amount: 4860, note: "Bill #2231", t: ago(8) },
+      { type: "make_payment", party: "Gupta Traders", amount: 3000, t: ago(2) },
     ].forEach((a) => apply(a, "sample"));
     save(); render(); toast("Sample shop loaded");
   });

@@ -126,7 +126,7 @@ Rules:
 - Keep numbers exactly as spoken or printed. "dedh sau" = 150, "dhai hazaar" = 2500, "sava" = 1.25x.
 - A question like "Sharma ji ka kitna baaki hai?" = query_balance; answer it from context balances.
 - readback: one short sentence in the user's language mix, ending with a question like "sahi hai?".
-Existing customers/suppliers with balances (positive = they owe us, negative = we owe them):
+${ctx?.current_party ? `The shopkeeper is on the ledger page of "${String(ctx.current_party).slice(0, 60)}": if no name is said, the entry is for this party.\n` : ""}Existing customers/suppliers with balances (positive = they owe us, negative = we owe them):
 ${JSON.stringify(ctx?.parties || []).slice(0, 4000)}
 Existing stock items: ${JSON.stringify(ctx?.items || []).slice(0, 2000)}`;
 }

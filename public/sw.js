@@ -1,5 +1,5 @@
 // Offline shell: the app opens without network; AI calls still need it.
-const CACHE = "munshi-v1";
+const CACHE = "munshi-v2";
 const SHELL = ["./", "index.html", "style.css", "app.js", "benchmark-script.js", "icon.svg", "manifest.webmanifest"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener("activate", (e) => {

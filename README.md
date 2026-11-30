@@ -21,6 +21,28 @@ Khatabook and Vyapar proved Indian shops will adopt a digital khata, but every i
 | Khata page photo | Snaps an old paper ledger page | Imports every customer's opening balance; unclear lines flagged |
 | Voice + photo | Holds up the bill: "Gupta traders, aadha cash diya" | Purchase and part-payment in one step |
 
+## Features
+
+**Everything a shopkeeper expects from a digital khata**
+
+- Customers and suppliers in separate tabs, with search and "baaki wale" / "due nikal gaya" filters
+- Ledger page per party: "Diye (You gave)" / "Mile (You got)" manual entries with date and note, running balance, delete any entry (balance and stock reverse exactly)
+- Add customers or suppliers with mobile number and opening balance; call and WhatsApp from their page
+- WhatsApp payment reminders with your shop name and due date; statement share on WhatsApp; PDF statement via print
+- Due dates and an overdue list with one-tap reminders
+- Reports: today's udhaar and collection, this month's collection, total receivable, overdue amount, last 7 days, top dues
+- Stock: automatic from credit sales and bills, plus manual stock in/out and low-stock warnings
+- Shop profile, CSV export of the whole khata, works offline
+
+**What only Munshi does**
+
+- Voice entry in Hindi, Hinglish, Bangla-mix and Nepali-mix, including spoken corrections ("nahi nahi, 15 kilo")
+- Supplier bill photo → purchase + stock-in
+- Paper khata page photo → every customer's balance imported
+- Ask by voice: "Sharma ji ka kitna baaki hai?"
+- Speak on a party's page and the entry goes to that party
+- Built-in speed test against a tap-and-type app
+
 ## Architecture
 
 ```mermaid
@@ -63,7 +85,9 @@ Microphone and camera need `localhost` or HTTPS.
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `GEMINI_API_KEY` | — | Required for real AI (without it the server runs in mock mode) |
-| `GEMINI_MODEL` | `gemini-flash-latest` | Any Gemini model that accepts audio + images |
+| `GEMINI_MODELS` | `gemini-3.5-flash-lite,gemini-3.8-flash,gemini-3.7-flash` | Fallback chain: if a model is busy, times out or errors, the next is tried |
+| `GEMINI_THINKING` | `low` | Thinking level for non-lite models (empty = model default) |
+| `PER_MODEL_TIMEOUT_MS` | `12000` | Time allowed per model before falling back |
 | `PORT` | `8080` | Port to listen on |
 | `RATE_LIMIT_PER_MIN` | `30` | AI requests per IP per minute |
 | `MOCK` | — | `1` = canned answers, no key needed |

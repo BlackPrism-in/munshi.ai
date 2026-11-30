@@ -117,3 +117,64 @@ button.danger { background: var(--danger); color: #fff; }
 @media (max-width: 420px) { .totals { gap: 8px; } .grid2 { grid-template-columns: 1fr; } }
 .party-actions { margin-top: 8px; flex-wrap: nowrap; } .party-actions input { flex: 1; }
 [hidden] { display: none !important; }
+
+/* ---- v2: Khatabook-parity screens ---- */
+.grow { flex: 1; min-width: 0; }
+.wide { width: 100%; margin: 10px 0 4px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; box-shadow: var(--shadow); }
+.form { display: grid; gap: 10px; margin: 10px 0; }
+.form label { font-size: .8rem; color: var(--muted); display: grid; gap: 4px; }
+.form.inline { grid-template-columns: 2fr 1fr 1fr auto auto; align-items: center; }
+@media (max-width: 520px) { .form.inline { grid-template-columns: 1fr 1fr; } .form.inline #sf-item { grid-column: 1 / -1; } }
+#tab-khata > .row { margin-top: 10px; flex-wrap: nowrap; }
+#filter { width: auto; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 4px; gap: 4px; }
+.seg button { border: 0; background: transparent; padding: 8px; border-radius: 9px; cursor: pointer; color: var(--muted); font-weight: 600; }
+.seg button.active { background: var(--brand); color: #fff; }
+.count { font-size: .75rem; opacity: .8; margin-left: 4px; }
+.party-row { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+.list.compact li { padding: 10px 12px; }
+.avatar { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  background: color-mix(in srgb, var(--brand) 15%, transparent); color: var(--brand); font-weight: 700; }
+.amt { text-align: right; }
+.amt.big { font-size: 1.6rem; display: block; }
+.chip { font-size: .7rem; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: var(--line); }
+.chip.warn { background: var(--accent); color: #1b1f1d; }
+.recv { color: var(--recv); } .pay { color: var(--pay); }
+
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.kpi { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.kpi .lbl { display: block; font-size: .75rem; color: var(--muted); }
+.kpi strong { font-size: 1.25rem; }
+#week-table td:nth-child(n+2), #week-table th:nth-child(n+2) { text-align: right; }
+
+.party-view { position: fixed; inset: 0; background: var(--bg); z-index: 6; overflow: auto; padding: 0 16px 230px; max-width: 720px; margin: 0 auto; }
+body.pv-open { overflow: hidden; }
+.pv-head { display: flex; align-items: center; gap: 10px; padding: 12px 0; position: sticky; top: 0; background: var(--bg); z-index: 1; }
+.pv-title { flex: 1; min-width: 0; }
+.pv-title .party-name { font-size: 1.15rem; }
+.icon-btn { background: transparent; border: 1px solid var(--line); border-radius: 10px; min-width: 38px; height: 38px; display: grid; place-items: center; cursor: pointer; text-decoration: none; color: inherit; font-size: 1rem; }
+.icon-btn.del { min-width: 28px; height: 28px; font-size: .8rem; color: var(--muted); border-color: transparent; }
+.icon-btn.del:hover { color: var(--danger); border-color: var(--line); }
+.pv-balance { display: grid; gap: 10px; }
+.pv-balance .lbl { display: block; font-size: .8rem; color: var(--muted); }
+.small-btn { padding: 6px 10px; font-size: .85rem; }
+.pv-phone { font-size: .8rem; color: var(--muted); display: grid; gap: 4px; }
+.ledger { margin-top: 12px; }
+.ledger td { vertical-align: top; }
+.ledger .r { text-align: right; white-space: nowrap; }
+th.gave { color: var(--recv); } th.got { color: var(--pay); }
+.pv-form { position: fixed; left: 0; right: 0; bottom: 0; z-index: 7; background: var(--card); border-top: 1px solid var(--line);
+  padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; max-width: 720px; margin: 0 auto; }
+.pv-btns { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gave-btn, .got-btn { border: 0; border-radius: 10px; padding: 12px; font-weight: 700; color: #fff; cursor: pointer; }
+.gave-btn { background: #c0392b; } .got-btn { background: #157347; }
+@media (max-width: 520px) { .pv-form { grid-template-columns: 1fr 1fr; } #pv-amt { grid-column: 1 / -1; } }
+body.pv-open .dock { display: none; }
+
+@media print {
+  body { background: #fff; color: #000; padding: 0; }
+  .top, .tabs, main, .dock, .pv-form, .pv-head .icon-btn, #pv-remind, #pv-share, #pv-print, .pv-phone, .del, .toast, .sheet { display: none !important; }
+  .party-view { position: static; padding: 0; overflow: visible; }
+  .card { box-shadow: none; }
+}
