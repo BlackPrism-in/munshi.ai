@@ -76,6 +76,7 @@ class Party {
       : entries = entries ?? [],
         created = created ?? DateTime.now().millisecondsSinceEpoch;
   String name, phone, kind;
+  String gstin = '', address = '';
   final List<Entry> entries;
   final int created;
   double get balance => (entries.fold<double>(0, (s, e) => s + e.delta) * 100).round() / 100;
@@ -94,19 +95,28 @@ class Party {
   }
 
   Map<String, dynamic> toJson() =>
-      {'name': name, 'phone': phone, 'kind': kind, 'created': created, 'entries': entries.map((e) => e.toJson()).toList()};
+      {'name': name, 'phone': phone, 'kind': kind, 'created': created, 'gstin': gstin, 'address': address,
+        'entries': entries.map((e) => e.toJson()).toList()};
   factory Party.fromJson(Map<String, dynamic> j) => Party(
         name: j['name'] ?? '', phone: j['phone'] ?? '', kind: j['kind'] ?? 'customer', created: j['created'],
         entries: ((j['entries'] ?? []) as List).map((e) => Entry.fromJson(Map<String, dynamic>.from(e))).toList(),
-      );
+      )
+        ..gstin = j['gstin'] ?? ''
+        ..address = j['address'] ?? '';
 }
 
 class Item {
-  Item({required this.name, this.unit = '', this.qty = 0});
-  String name, unit;
-  double qty;
-  Map<String, dynamic> toJson() => {'name': name, 'unit': unit, 'qty': qty};
-  factory Item.fromJson(Map<String, dynamic> j) => Item(name: j['name'] ?? '', unit: j['unit'] ?? '', qty: numOf(j['qty']));
+  Item({required this.name, this.unit = '', this.qty = 0, this.price, this.cost, this.gstRate, this.hsn = '', this.lowAt = 5});
+  String name, unit, hsn;
+  double qty, lowAt;
+  double? price, cost, gstRate;
+  bool get low => qty <= lowAt;
+  Map<String, dynamic> toJson() => {'name': name, 'unit': unit, 'qty': qty, 'price': price, 'cost': cost, 'gstRate': gstRate, 'hsn': hsn, 'lowAt': lowAt};
+  factory Item.fromJson(Map<String, dynamic> j) => Item(
+        name: j['name'] ?? '', unit: j['unit'] ?? '', qty: numOf(j['qty']),
+        price: j['price'] == null ? null : numOf(j['price']), cost: j['cost'] == null ? null : numOf(j['cost']),
+        gstRate: j['gstRate'] == null ? null : numOf(j['gstRate']), hsn: j['hsn'] ?? '', lowAt: j['lowAt'] == null ? 5 : numOf(j['lowAt']),
+      );
 }
 
 class Store extends ChangeNotifier {
@@ -120,6 +130,17 @@ class Store extends ChangeNotifier {
   bool get profileComplete => shopName.isNotEmpty && businessType.isNotEmpty && (!gstRegistered || gstin.isNotEmpty);
   String? token, phone;
   bool onboarded = false;
+  String upi = '';
+  // Same shapes as the web app (db.bills / db.cash / db.bin / shop.seq), so a future sync lines up.
+  final List<Map<String, dynamic>> bills = [];
+  final List<Map<String, dynamic>> cash = [];
+  final List<Map<String, dynamic>> bin = [];
+  final Map<String, int> seq = {};
+  // Cloud backup: ids deleted here (so the deletion reaches other devices), last-change time, and a hook for the sync.
+  final List<String> deleted = [];
+  int updatedAt = 0;
+  void Function()? onChanged;
+  Map<String, dynamic> extra = {}; // keys only the web app uses (log, ...): kept so a phone sync never drops them
 
   Future<void> load() async {
     _prefs = await SharedPreferences.getInstance();
@@ -139,20 +160,71 @@ class Store extends ChangeNotifier {
       state = j['state'] ?? '';
       owner = j['owner'] ?? '';
       shopPhone = j['shopPhone'] ?? '';
+      upi = j['upi'] ?? '';
+      bills.addAll(((j['bills'] ?? []) as List).map((e) => Map<String, dynamic>.from(e)));
+      cash.addAll(((j['cash'] ?? []) as List).map((e) => Map<String, dynamic>.from(e)));
+      bin.addAll(((j['bin'] ?? []) as List).map((e) => Map<String, dynamic>.from(e)));
+      (j['seq'] as Map? ?? {}).forEach((k, v) => seq['$k'] = (v as num).toInt());
+      deleted.addAll(((j['deleted'] ?? []) as List).map((e) => '$e'));
+      updatedAt = (j['updatedAt'] as num?)?.toInt() ?? 0;
+      extra = Map<String, dynamic>.from(j['extra'] ?? {});
       (j['parties'] as Map? ?? {}).forEach((k, v) => parties[k] = Party.fromJson(Map<String, dynamic>.from(v)));
       (j['items'] as Map? ?? {}).forEach((k, v) => items[k] = Item.fromJson(Map<String, dynamic>.from(v)));
     }
   }
 
-  Future<void> save() async {
+  Future<void> save({bool touch = true}) async {
+    if (touch) updatedAt = DateTime.now().millisecondsSinceEpoch;
     await _prefs.setString('ledger', jsonEncode({
+      'deleted': deleted, 'updatedAt': updatedAt, 'extra': extra,
       'shopName': shopName, 'owner': owner, 'shopPhone': shopPhone,
       'firstName': firstName, 'lastName': lastName, 'businessType': businessType,
       'gstRegistered': gstRegistered, 'gstin': gstin, 'state': state,
       'parties': parties.map((k, v) => MapEntry(k, v.toJson())),
       'items': items.map((k, v) => MapEntry(k, v.toJson())),
+      'upi': upi, 'bills': bills, 'cash': cash, 'bin': bin, 'seq': seq,
     }));
     notifyListeners();
+    if (touch) onChanged?.call();
+  }
+
+  /// The whole khata in the web app's shape (db), for the cloud backup shared by phone and web.
+  Map<String, dynamic> toWire() => {
+        ...extra,
+        'shop': {
+          'name': shopName, 'owner': owner, 'phone': shopPhone, 'firstName': firstName, 'lastName': lastName,
+          'type': businessType, 'gst': gstRegistered, 'gstin': gstin, 'state': state, 'upi': upi, 'seq': seq,
+        },
+        'parties': parties.map((k, v) => MapEntry(k, {...v.toJson(), 'balance': v.balance})),
+        'items': items.map((k, v) => MapEntry(k, v.toJson())),
+        'bills': bills, 'cash': cash, 'bin': bin, 'deleted': deleted, 'updatedAt': updatedAt,
+      };
+
+  /// Replace the local khata with [d] (web shape) and save without marking it as a new local change.
+  Future<void> fromWire(Map<String, dynamic> d) async {
+    const known = {'shop', 'parties', 'items', 'bills', 'cash', 'bin', 'deleted', 'updatedAt'};
+    extra = {for (final e in d.entries) if (!known.contains(e.key)) e.key: e.value}..remove('bench');
+    final sh = Map<String, dynamic>.from(d['shop'] ?? {});
+    shopName = '${sh['name'] ?? ''}';
+    owner = '${sh['owner'] ?? ''}';
+    shopPhone = '${sh['phone'] ?? ''}';
+    firstName = '${sh['firstName'] ?? ''}';
+    lastName = '${sh['lastName'] ?? ''}';
+    businessType = '${sh['type'] ?? ''}';
+    gstRegistered = sh['gst'] == true;
+    gstin = '${sh['gstin'] ?? ''}';
+    state = '${sh['state'] ?? ''}';
+    upi = '${sh['upi'] ?? ''}';
+    seq..clear()..addAll({for (final e in Map<String, dynamic>.from(sh['seq'] ?? {}).entries) e.key: (e.value as num).toInt()});
+    parties..clear()..addAll({for (final e in Map<String, dynamic>.from(d['parties'] ?? {}).entries) e.key: Party.fromJson(Map<String, dynamic>.from(e.value))});
+    items..clear()..addAll({for (final e in Map<String, dynamic>.from(d['items'] ?? {}).entries) e.key: Item.fromJson(Map<String, dynamic>.from(e.value))});
+    List<Map<String, dynamic>> list(Object? x) => ((x ?? []) as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    bills..clear()..addAll(list(d['bills']));
+    cash..clear()..addAll(list(d['cash']));
+    bin..clear()..addAll(list(d['bin']));
+    deleted..clear()..addAll(((d['deleted'] ?? []) as List).map((e) => '$e'));
+    updatedAt = (d['updatedAt'] as num?)?.toInt() ?? updatedAt;
+    await save(touch: false);
   }
 
   Future<void> setSession(String? tok, String? ph) async {
@@ -218,8 +290,8 @@ class Store extends ChangeNotifier {
     return k;
   }
 
-  /// Apply one action (from AI or manual). Returns true if something was written.
-  bool apply(Map<String, dynamic> a, String source) {
+  /// Apply one action (from AI, a bill or manual). Returns the entry written, or null.
+  Entry? apply(Map<String, dynamic> a, String source) {
     final type = '${a['type'] ?? ''}';
     final amt = numOf(a['amount']).abs();
     final qty = numOf(a['qty']);
@@ -241,7 +313,7 @@ class Store extends ChangeNotifier {
         sd = qty;
         sk = _stock(item, unit, qty);
       default:
-        return false;
+        return null;
     }
     final e = Entry(
       id: '${DateTime.now().microsecondsSinceEpoch}${Random().nextInt(999)}',
@@ -254,9 +326,9 @@ class Store extends ChangeNotifier {
       final p = party(name, kind: (type == 'add_purchase' || type == 'make_payment') ? 'supplier' : 'customer')!;
       p.entries.add(e);
     } else if (type != 'update_stock') {
-      return false;
+      return null;
     }
-    return true;
+    return e;
   }
 
   Future<void> deleteEntry(Party p, Entry e) async {
@@ -265,12 +337,169 @@ class Store extends ChangeNotifier {
       it.qty = ((it.qty - e.stockDelta) * 1000).round() / 1000;
     }
     p.entries.removeWhere((x) => x.id == e.id);
+    deleted.add(e.id);
+    if (deleted.length > 5000) deleted.removeRange(0, deleted.length - 5000);
+    bin.insert(0, {'pk': keyOf(p.name), 'party': p.name, 'kind': p.kind, 'entry': e.toJson(), 'at': DateTime.now().millisecondsSinceEpoch});
+    if (bin.length > 200) bin.removeRange(200, bin.length);
     await save();
+  }
+
+  Future<void> restoreFromBin(int i) async {
+    final b = bin[i];
+    final p = parties.putIfAbsent('${b['pk']}', () => Party(name: '${b['party']}', kind: '${b['kind'] ?? 'customer'}'));
+    final j = Map<String, dynamic>.from(b['entry']);
+    j['id'] = '${DateTime.now().microsecondsSinceEpoch}${Random().nextInt(999)}'; // new id: the old one stays deleted
+    final e = Entry.fromJson(j);
+    p.entries.add(e);
+    if (e.stockKey != null && items[e.stockKey] != null) {
+      final it = items[e.stockKey]!;
+      it.qty = ((it.qty + e.stockDelta) * 1000).round() / 1000;
+    }
+    bin.removeAt(i);
+    await save();
+  }
+
+  // ---------- UPI ----------
+  String upiLink(num amount, String note) {
+    if (upi.isEmpty) return '';
+    return Uri(scheme: 'upi', host: 'pay', queryParameters: {
+      'pa': upi, 'pn': shopName.isEmpty ? 'Shop' : shopName, 'am': '${amount.round()}', 'cu': 'INR',
+      'tn': note.length > 40 ? note.substring(0, 40) : note,
+    }).toString();
+  }
+
+  // ---------- Bills (GST invoices and estimates) ----------
+  static String fy([int? t]) {
+    final d = DateTime.fromMillisecondsSinceEpoch(t ?? DateTime.now().millisecondsSinceEpoch);
+    final y = d.month >= 4 ? d.year : d.year - 1;
+    return '${'$y'.substring(2)}-${'${y + 1}'.substring(2)}';
+  }
+
+  String _nextNo(String kind, int t) {
+    final k = '$kind:${fy(t)}';
+    seq[k] = (seq[k] ?? 0) + 1;
+    return '${kind == 'estimate' ? 'EST' : 'INV'}/${fy(t)}/${'${seq[k]}'.padLeft(4, '0')}';
+  }
+
+  /// Totals with CGST+SGST (same state) or IGST (other state), rounded to the rupee.
+  Map<String, dynamic> computeBill(Map<String, dynamic> b) {
+    double r2(num n) => (n * 100).round() / 100;
+    final shopState = gstin.length >= 2 ? gstin.substring(0, 2) : '';
+    final pg = '${b['partyGstin'] ?? ''}';
+    final partyState = pg.length >= 2 ? pg.substring(0, 2) : shopState;
+    final inter = shopState.isNotEmpty && partyState.isNotEmpty && shopState != partyState;
+    final gstOn = gstRegistered;
+    double taxable = 0, tax = 0;
+    final lines = [
+      for (final l in (b['lines'] as List).cast<Map<String, dynamic>>())
+        () {
+          final amt = r2(numOf(l['qty']) * numOf(l['rate']));
+          final t = gstOn ? r2(amt * numOf(l['gstRate']) / 100) : 0.0;
+          taxable += amt;
+          tax += t;
+          return {...l, 'amount': amt, 'tax': t};
+        }(),
+    ];
+    taxable = r2(taxable);
+    tax = r2(tax);
+    final exact = taxable + tax, total = exact.roundToDouble();
+    return {
+      'lines': lines, 'taxable': taxable, 'cgst': inter ? 0.0 : r2(tax / 2), 'sgst': inter ? 0.0 : r2(tax / 2),
+      'igst': inter ? tax : 0.0, 'roundOff': r2(total - exact), 'total': total, 'inter': inter, 'gstOn': gstOn,
+    };
+  }
+
+  /// Saves a bill. Invoices post udhaar (or cash in) and reduce stock for catalogue items.
+  Future<Map<String, dynamic>> saveBill(Map<String, dynamic> draft) async {
+    final t = (draft['t'] as int?) ?? DateTime.now().millisecondsSinceEpoch;
+    final c = computeBill(draft);
+    final bill = <String, dynamic>{...draft, ...c, 't': t, 'no': draft['no'] ?? _nextNo('${draft['kind']}', t), 'status': 'active'};
+    if (draft['kind'] == 'invoice') {
+      final party = '${draft['party'] ?? ''}'.trim();
+      if (draft['mode'] == 'credit') {
+        final e = apply({'type': 'add_credit', 'party': party, 'amount': c['total'], 'note': 'Bill ${bill['no']}', 't': t}, 'bill');
+        bill['entryId'] = e?.id;
+      } else {
+        cash.add({'id': '${DateTime.now().microsecondsSinceEpoch}', 't': t, 'dir': 'in', 'amount': c['total'],
+          'note': 'Bill ${bill['no']}${party.isNotEmpty ? ' · $party' : ''} (${draft['mode'] == 'upi' ? 'UPI' : 'Cash'})', 'ref': bill['id'], 'mode': draft['mode']});
+      }
+      final stock = <Map<String, dynamic>>[];
+      for (final l in (c['lines'] as List).cast<Map<String, dynamic>>()) {
+        if (!items.containsKey(keyOf('${l['name']}'))) continue; // only catalogue items carry stock
+        apply({'type': 'update_stock', 'item': l['name'], 'qty': -numOf(l['qty']).abs(), 'unit': l['unit'], 'note': 'Bill ${bill['no']}', 't': t}, 'bill');
+        stock.add({'name': l['name'], 'qty': numOf(l['qty']), 'unit': l['unit']});
+      }
+      bill['stock'] = stock;
+      final pg = '${draft['partyGstin'] ?? ''}';
+      if (party.isNotEmpty && pg.isNotEmpty) parties[keyOf(party)]?.gstin = pg;
+    }
+    bills.removeWhere((x) => x['id'] == bill['id']);
+    bills.insert(0, bill);
+    await save();
+    return bill;
+  }
+
+  Future<void> cancelBill(String id) async {
+    final b = bills.firstWhere((x) => x['id'] == id);
+    if (b['status'] == 'cancelled') return;
+    if (b['kind'] == 'invoice') {
+      if (b['entryId'] != null) {
+        parties[keyOf('${b['party']}')]?.entries.removeWhere((e) => e.id == b['entryId']);
+      } else {
+        cash.removeWhere((c) => c['ref'] == id);
+      }
+      for (final s in ((b['stock'] ?? []) as List).cast<Map>()) {
+        apply({'type': 'update_stock', 'item': s['name'], 'qty': numOf(s['qty']).abs(), 'unit': s['unit'], 'note': 'Cancel ${b['no']}'}, 'bill');
+      }
+    }
+    b['status'] = 'cancelled';
+    await save();
+  }
+
+  // ---------- Cashbook ----------
+  Future<void> addCash({required String dir, required double amount, String note = '', String mode = 'cash', String category = '', int? t}) async {
+    cash.add({'id': '${DateTime.now().microsecondsSinceEpoch}', 't': t ?? DateTime.now().millisecondsSinceEpoch, 'dir': dir,
+      'amount': amount, 'note': note.isEmpty ? category : note, 'mode': mode, 'category': category});
+    await save();
+  }
+
+  Future<void> deleteCash(String id) async {
+    cash.removeWhere((c) => c['id'] == id);
+    await save();
+  }
+
+  // ---------- CSV import (Name, Phone, Balance[, Type]) ----------
+  (int, int) importParties(List<List<String>> rows) {
+    if (rows.isEmpty) return (0, 0);
+    final head = rows.first.map((h) => h.toLowerCase()).toList();
+    final hasHead = head.any((h) => RegExp(r'name|naam|phone|mobile|balance|baaki').hasMatch(h));
+    int col(RegExp re, int d) { final i = head.indexWhere((h) => re.hasMatch(h)); return hasHead && i >= 0 ? i : d; }
+    final ci = (col(RegExp(r'name|naam'), 0), col(RegExp(r'phone|mobile'), 1), col(RegExp(r'balance|baaki|amount|due'), 2), col(RegExp(r'type|kind'), -1));
+    var added = 0, skipped = 0;
+    for (final r in rows.skip(hasHead ? 1 : 0)) {
+      String cell(int i) => i >= 0 && i < r.length ? r[i].trim() : '';
+      final name = cell(ci.$1);
+      if (name.isEmpty || parties.containsKey(keyOf(name))) { skipped++; continue; }
+      final supplier = ci.$4 >= 0 && cell(ci.$4).toLowerCase().contains('supp');
+      final p = party(name, kind: supplier ? 'supplier' : 'customer')!;
+      final digits = cell(ci.$2).replaceAll(RegExp(r'\D'), '');
+      p.phone = digits.length > 10 ? digits.substring(digits.length - 10) : digits;
+      final bal = double.tryParse(cell(ci.$3).replaceAll(RegExp(r'[^0-9.\-]'), '')) ?? 0;
+      if (bal != 0) apply({'type': 'import_khata', 'party': name, 'amount': supplier ? -bal.abs() : bal, 'note': 'Import'}, 'import');
+      added++;
+    }
+    return (added, skipped);
   }
 
   Future<void> reset() async {
     parties.clear();
     items.clear();
+    bills.clear();
+    cash.clear();
+    bin.clear();
+    seq.clear();
+    deleted.clear();
+    extra = {};
     await save();
   }
 
@@ -293,7 +522,8 @@ class Store extends ChangeNotifier {
             // "Sharma ji" + template's "ji" must not become "Sharma ji ji".
             .replaceAllMapped(RegExp('(${RegExp.escape(p.name)})\\s+(ji|जी)(?=[\\s,।.!]|\$)', caseSensitive: false),
                 (m) => RegExp(r'(\bji|जी)$', caseSensitive: false).hasMatch(p.name) ? p.name : m[0]!) +
-        (shopPhone.isNotEmpty ? ' — $shopPhone' : '');
+        (shopPhone.isNotEmpty ? ' — $shopPhone' : '') +
+        (upi.isNotEmpty ? '\n${i18n.tr('UPI se pay karein')}: ${upiLink(p.balance, shopName)}' : '');
   }
 
   String statementText(Party p) {

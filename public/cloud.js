@@ -42,6 +42,20 @@
     const logIds = new Set();
     out.log = [...(local.log || []), ...(remote.log || [])].filter((l) => !deleted.has(l.id) && !logIds.has(l.id) && logIds.add(l.id))
       .sort((a, b) => b.t - a.t).slice(0, 2000);
+    // Bills, cashbook and recycle bin: union by id, the newer copy's version first (e.g. a cancelled bill wins).
+    const localNewer = (local.updatedAt || 0) >= (remote.updatedAt || 0);
+    const union = (key) => {
+      const seen = new Set();
+      return [...((localNewer ? local : remote)[key] || []), ...((localNewer ? remote : local)[key] || [])]
+        .filter((x) => { const id = String(x.id ?? x.no ?? x.at); return !deleted.has(id) && !seen.has(id) && seen.add(id); });
+    };
+    out.bills = union("bills").sort((a, b) => b.t - a.t);
+    out.cash = union("cash").sort((a, b) => b.t - a.t);
+    out.bin = union("bin").slice(0, 200);
+    // Invoice numbers must never repeat: keep the highest counter from either side.
+    const seq = { ...(remote.shop?.seq || {}) };
+    for (const [k, v] of Object.entries(local.shop?.seq || {})) seq[k] = Math.max(seq[k] || 0, v);
+    out.shop = { ...out.shop, seq };
     out.bench = local.bench || [];
     out.updatedAt = Math.max(local.updatedAt || 0, remote.updatedAt || 0);
     return out;

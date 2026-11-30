@@ -57,7 +57,8 @@ Future<void> textEntry(BuildContext context, {String? party}) async {
   await _run(context, {'text': text}, 'text', party);
 }
 
-Future<void> _run(BuildContext context, Map<String, dynamic> body, String source, String? party) async {
+Future<void> _run(BuildContext context, Map<String, dynamic> body, String source, String? party,
+    {List<Map<String, dynamic>> history = const []}) async {
   showDialog(
     context: context,
     barrierDismissible: false,
@@ -66,7 +67,7 @@ Future<void> _run(BuildContext context, Map<String, dynamic> body, String source
   Map<String, dynamic>? out;
   String? err;
   try {
-    out = await Api.parse({...body, 'lang': lang, 'context': _context(party)});
+    out = await Api.parse({...body, 'lang': lang, 'context': _context(party), 'history': history});
   } on ApiError catch (e) {
     err = e.message;
   }
@@ -82,8 +83,21 @@ Future<void> _run(BuildContext context, Map<String, dynamic> body, String source
       if ('${a['party'] ?? ''}'.isEmpty && a['type'] != 'update_stock') a['party'] = party;
     }
   }
-  final say = '${out['answer'] ?? ''}'.isNotEmpty ? '${out['answer']}' : '${out['readback'] ?? ''}';
   await _tts.setLanguage(ttsCodes[lang] ?? 'hi-IN');
+  if (!context.mounted) return;
+  // Talk-back: Munshi asks for what is missing (amount, which customer) and the reply continues the same conversation.
+  final ask = '${out['follow_up'] ?? ''}'.trim();
+  if (ask.isNotEmpty && history.length < 3) {
+    _tts.speak(ask);
+    final reply = await _askBack(context, ask, '${body['text'] ?? ''}');
+    _tts.stop();
+    if (!context.mounted) return;
+    if (reply != null && reply.isNotEmpty) {
+      final said = '${out['transcript'] ?? ''}'.isNotEmpty ? '${out['transcript']}' : '${body['text'] ?? ''}';
+      return _run(context, {...body, 'text': reply}, source, party, history: [...history, {'said': said, 'asked': ask}]);
+    }
+  }
+  final say = '${out['answer'] ?? ''}'.isNotEmpty ? '${out['answer']}' : '${out['readback'] ?? ''}';
   _tts.speak(say);
   await showModalBottomSheet(
     context: context,
@@ -91,6 +105,33 @@ Future<void> _run(BuildContext context, Map<String, dynamic> body, String source
     builder: (_) => _ConfirmSheet(out: out!, actions: actions, say: say, source: source),
   );
   _tts.stop();
+}
+
+/// Munshi's question; answer by voice or typing, or skip to review what was understood.
+Future<String?> _askBack(BuildContext context, String question, String said) async {
+  final c = TextEditingController();
+  final r = await showDialog<String>(
+    context: context,
+    builder: (d) => AlertDialog(
+      icon: const Icon(Icons.record_voice_over, color: brand),
+      title: Text(question),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (said.isNotEmpty) Text('"$said"', style: const TextStyle(color: Colors.black54, fontStyle: FontStyle.italic)),
+        const SizedBox(height: 10),
+        TextField(controller: c, autofocus: false, decoration: InputDecoration(hintText: tr('Jawab likho'), suffixIcon: IconButton(icon: const Icon(Icons.send), onPressed: () => Navigator.pop(d, c.text.trim()))),
+            onSubmitted: (v) => Navigator.pop(d, v.trim())),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(d, ''), child: Text(tr('Aise hi dekho'))),
+        FilledButton.icon(icon: const Icon(Icons.mic), label: Text(tr('Bolkar jawab do')), onPressed: () => Navigator.pop(d, '\u0000mic')),
+      ],
+    ),
+  );
+  if (r == '\u0000mic' && context.mounted) {
+    _tts.stop();
+    return showModalBottomSheet<String>(context: context, isDismissible: false, enableDrag: false, builder: (_) => const _ListenSheet());
+  }
+  return r;
 }
 
 class _ListenSheet extends StatefulWidget {
@@ -213,7 +254,7 @@ class _ConfirmSheetState extends State<_ConfirmSheet> {
                     onPressed: () {
                       var n = 0;
                       for (var i = 0; i < widget.actions.length; i++) {
-                        if (_keep[i] && store.apply(widget.actions[i], widget.source)) n++;
+                        if (_keep[i] && store.apply(widget.actions[i], widget.source) != null) n++;
                       }
                       store.save();
                       Navigator.pop(context);

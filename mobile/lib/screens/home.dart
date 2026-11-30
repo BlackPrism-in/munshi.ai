@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter_native_contact_picker/flutter_native_contact_picker.dart';
+import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
@@ -6,9 +11,13 @@ import '../i18n.dart';
 import '../main.dart';
 import '../store.dart';
 import 'ai_entry.dart';
+import 'bills.dart';
+import 'cashbook.dart';
 import 'login.dart';
 import 'onboarding.dart';
 import 'party.dart';
+import 'reports.dart';
+import '../sync.dart';
 
 Future<void> openWhatsApp(String phone, String text) async {
   final d = phone.replaceAll(RegExp(r'\D'), '');
@@ -36,13 +45,14 @@ class _HomeScreenState extends State<HomeScreen> {
             Text(tr('Aapki awaaz, aapka hisaab'), style: TextStyle(fontSize: 12, color: Colors.white70)),
           ]),
         ),
-        body: [DashboardTab(key: ValueKey(0)), StockTab(key: ValueKey(1)), ReportsTab(key: ValueKey(2)), MoreTab(key: ValueKey(3))][_tab],
+        body: [DashboardTab(key: ValueKey(0)), BillsTab(key: ValueKey(1)), CashbookTab(key: ValueKey(2)), ReportsTab(key: ValueKey(3)), MoreTab(key: ValueKey(4))][_tab],
         bottomNavigationBar: NavigationBar(
           selectedIndex: _tab,
           onDestinationSelected: (i) => setState(() => _tab = i),
           destinations: [
             NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: tr('Khata')),
-            NavigationDestination(icon: Icon(Icons.inventory_2_outlined), selectedIcon: Icon(Icons.inventory_2), label: tr('Stock')),
+            NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: tr('Bills')),
+            NavigationDestination(icon: Icon(Icons.account_balance_wallet_outlined), selectedIcon: Icon(Icons.account_balance_wallet), label: tr('Cashbook')),
             NavigationDestination(icon: Icon(Icons.bar_chart_outlined), selectedIcon: Icon(Icons.bar_chart), label: tr('Reports')),
             NavigationDestination(icon: Icon(Icons.more_horiz), label: tr('More')),
           ],
@@ -62,7 +72,8 @@ class DashboardTab extends StatefulWidget {
 class _DashboardTabState extends State<DashboardTab> {
   String _kind = 'customer';
   String _q = '';
-  bool _overdueOnly = false;
+  String _filter = 'all';
+  String _sort = 'recent';
 
   @override
   Widget build(BuildContext context) {
@@ -72,9 +83,21 @@ class _DashboardTabState extends State<DashboardTab> {
     final list = all
         .where((e) => (e.value.kind == 'supplier') == (_kind == 'supplier'))
         .where((e) => _q.isEmpty || e.key.contains(keyOf(_q)))
-        .where((e) => !_overdueOnly || e.value.overdue)
+        .where((e) => switch (_filter) {
+              'get' => e.value.balance > 0,
+              'give' => e.value.balance < 0,
+              'settled' => e.value.balance.abs() < 0.01,
+              'overdue' => e.value.overdue,
+              _ => true,
+            })
         .toList()
-      ..sort((a, b) => b.value.lastT.compareTo(a.value.lastT));
+      ..sort((a, b) => switch (_sort) {
+            'high' => b.value.balance.abs().compareTo(a.value.balance.abs()),
+            'low' => a.value.balance.abs().compareTo(b.value.balance.abs()),
+            'name' => a.value.name.compareTo(b.value.name),
+            'oldest' => a.value.lastT.compareTo(b.value.lastT),
+            _ => b.value.lastT.compareTo(a.value.lastT),
+          });
     final t = Theme.of(context).textTheme;
 
     return Scaffold(
@@ -139,8 +162,22 @@ class _DashboardTabState extends State<DashboardTab> {
         Row(children: [
           Expanded(child: TextField(decoration: InputDecoration(prefixIcon: Icon(Icons.search), hintText: tr('Naam dhoondo')), onChanged: (v) => setState(() => _q = v))),
           SizedBox(width: 8),
-          FilterChip(label: Text(tr('Overdue')), selected: _overdueOnly, onSelected: (v) => setState(() => _overdueOnly = v)),
+          PopupMenuButton<String>(
+            tooltip: 'Sort',
+            icon: const Icon(Icons.sort),
+            initialValue: _sort,
+            onSelected: (v) => setState(() => _sort = v),
+            itemBuilder: (_) => [
+              for (final o in [('recent', 'Haal ki entry'), ('high', 'Zyada rakam'), ('low', 'Kam rakam'), ('name', 'Naam (A-Z)'), ('oldest', 'Purani entry')])
+                PopupMenuItem(value: o.$1, child: Text(tr(o.$2))),
+            ],
+          ),
         ]),
+        const SizedBox(height: 6),
+        SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
+          for (final f in [('all', 'Sab'), ('get', 'Aapko milenge'), ('give', 'Aapko dene hain'), ('settled', 'Hisaab saaf'), ('overdue', 'Due nikal gaya')])
+            Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(tr(f.$2)), selected: _filter == f.$1, onSelected: (_) => setState(() => _filter = f.$1))),
+        ])),
         SizedBox(height: 8),
         if (all.isEmpty)
           Padding(
@@ -209,172 +246,81 @@ class _DashboardTabState extends State<DashboardTab> {
 
   Future<void> _addParty(BuildContext context) async {
     final name = TextEditingController(), phone = TextEditingController(), open = TextEditingController();
-    final ok = await showDialog<bool>(
+    final gstin = TextEditingController(), address = TextEditingController();
+    var who = _kind, dir = 'gave';
+    final ok = await showModalBottomSheet<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tr(_kind == 'supplier' ? 'Naya supplier' : 'Naya grahak')),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: name, autofocus: true, decoration: InputDecoration(labelText: tr('Naam'))),
-          SizedBox(height: 10),
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, set) => Padding(
+        padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
+        child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(tr(who == 'supplier' ? 'Naya supplier' : 'Naya grahak'), style: Theme.of(ctx).textTheme.titleLarge),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.contacts),
+            label: Text(tr('📇 Contacts se chuno').replaceFirst('📇 ', '')),
+            onPressed: () async {
+              try {
+                final c = await FlutterNativeContactPicker().selectContact();
+                if (c == null) return;
+                name.text = c.fullName ?? name.text;
+                final num = (c.selectedPhoneNumber ?? (c.phoneNumbers?.isNotEmpty == true ? c.phoneNumbers!.first : '')).replaceAll(RegExp(r'\D'), '');
+                phone.text = num.length > 10 ? num.substring(num.length - 10) : num;
+                set(() {});
+              } catch (_) {}
+            },
+          ),
+          const SizedBox(height: 10),
+          TextField(controller: name, autofocus: true, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: tr('Naam'))),
+          const SizedBox(height: 10),
           TextField(controller: phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: tr('Mobile (WhatsApp)'), prefixText: '+91 ')),
-          SizedBox(height: 10),
-          TextField(controller: open, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('Purana baaki ₹ (optional)'))),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Save'))),
-        ],
-      ),
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(child: TextField(controller: open, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: tr('Opening balance ₹')))),
+            const SizedBox(width: 8),
+            Expanded(child: SegmentedButton<String>(
+              segments: [ButtonSegment(value: 'gave', label: Text(tr('Diye'), style: const TextStyle(color: red))), ButtonSegment(value: 'got', label: Text(tr('Mile'), style: const TextStyle(color: green)))],
+              selected: {dir},
+              onSelectionChanged: (x) => set(() => dir = x.first),
+            )),
+          ]),
+          const SizedBox(height: 10),
+          Text(tr('Kaun hai?'), style: const TextStyle(fontWeight: FontWeight.w600)),
+          SegmentedButton<String>(
+            segments: [ButtonSegment(value: 'customer', label: Text(tr('Grahak'))), ButtonSegment(value: 'supplier', label: Text(tr('Ek supplier')))],
+            selected: {who},
+            onSelectionChanged: (x) => set(() => who = x.first),
+          ),
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            title: Text(tr('GSTIN aur pata (optional)')),
+            children: [
+              TextField(controller: gstin, maxLength: 15, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'GSTIN', counterText: '')),
+              const SizedBox(height: 8),
+              TextField(controller: address, decoration: const InputDecoration(labelText: 'Pata')),
+            ],
+          ),
+          const SizedBox(height: 12),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), style: FilledButton.styleFrom(padding: const EdgeInsets.all(14)), child: Text(tr('Save'))),
+        ])),
+      )),
     );
     if (ok != true || name.text.trim().isEmpty) return;
     final k = keyOf(name.text);
     if (store.parties.containsKey(k)) {
       if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Yeh naam pehle se hai'))));
     } else {
-      final p = store.party(name.text, kind: _kind)!;
+      final p = store.party(name.text, kind: who)!;
       p.phone = phone.text.trim();
-      final o = numOf(open.text);
-      if (o != 0) store.apply({'type': 'import_khata', 'party': p.name, 'amount': _kind == 'supplier' ? -o.abs() : o, 'note': 'Opening balance'}, 'manual');
+      p.gstin = gstin.text.trim().toUpperCase();
+      p.address = address.text.trim();
+      final o = numOf(open.text).abs();
+      // "You gave" = they owe you (+); "You got" = you owe them (−), same as Khatabook.
+      if (o != 0) store.apply({'type': 'import_khata', 'party': p.name, 'amount': dir == 'got' ? -o : o, 'note': 'Opening balance'}, 'manual');
       await store.save();
     }
     if (context.mounted) Navigator.push(context, MaterialPageRoute(builder: (_) => PartyScreen(partyKey: k)));
   }
-}
-
-// ---------------- Stock ----------------
-class StockTab extends StatelessWidget {
-  const StockTab({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final items = store.items.entries.toList()..sort((a, b) => a.value.name.compareTo(b.value.name));
-    return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(heroTag: 'stock', onPressed: () => _move(context, null), icon: Icon(Icons.add), label: Text(tr('Stock jodo'))),
-      body: items.isEmpty
-          ? Center(child: Padding(padding: EdgeInsets.all(24), child: Text(tr('Stock khaali hai. Supplier ke bill ki photo lo ya “Stock jodo” dabao.'), textAlign: TextAlign.center)))
-          : ListView(padding: EdgeInsets.fromLTRB(12, 12, 12, 96), children: [
-              for (final e in items)
-                Card(
-                  margin: EdgeInsets.only(bottom: 8),
-                  child: ListTile(
-                    onTap: () => _move(context, e.value),
-                    leading: CircleAvatar(backgroundColor: brand.withValues(alpha: .12), child: Text(e.value.name.substring(0, 1).toUpperCase(), style: TextStyle(color: brand))),
-                    title: Text(e.value.name, style: TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: e.value.qty < 5 ? Text(tr('Kam hai — order karein'), style: TextStyle(color: red)) : null,
-                    trailing: Text('${_n(e.value.qty)} ${e.value.unit}', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: e.value.qty < 5 ? red : Colors.black87)),
-                  ),
-                ),
-            ]),
-    );
-  }
-
-  String _n(double v) => v == v.roundToDouble() ? v.toInt().toString() : v.toString();
-
-  Future<void> _move(BuildContext context, Item? it) async {
-    final name = TextEditingController(text: it?.name ?? ''), qty = TextEditingController(), unit = TextEditingController(text: it?.unit ?? '');
-    final dir = await showDialog<int>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(it == null ? 'Stock jodo' : it.name),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (it == null) TextField(controller: name, decoration: InputDecoration(labelText: tr('Item (atta, Maggi…)'))),
-          SizedBox(height: 10),
-          Row(children: [
-            Expanded(child: TextField(controller: qty, autofocus: it != null, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('Qty')))),
-            SizedBox(width: 8),
-            Expanded(child: TextField(controller: unit, decoration: InputDecoration(labelText: tr('Unit')))),
-          ]),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, -1), child: Text(tr('− Gaya'), style: TextStyle(color: red))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, 1), child: Text(tr('+ Aaya'))),
-        ],
-      ),
-    );
-    final q = numOf(qty.text).abs();
-    if (dir == null || q == 0 || name.text.trim().isEmpty) return;
-    store.apply({'type': 'update_stock', 'item': name.text.trim(), 'qty': dir * q, 'unit': unit.text.trim()}, 'manual');
-    await store.save();
-  }
-}
-
-// ---------------- Reports ----------------
-class ReportsTab extends StatelessWidget {
-  const ReportsTab({super.key});
-  static final _days = List.generate(7, (i) => 6 - i);
-
-  @override
-  Widget build(BuildContext context) {
-    final t0 = startOfDay();
-    final now = DateTime.now();
-    final m0 = DateTime(now.year, now.month).millisecondsSinceEpoch;
-    final od = store.overdue;
-    final top = store.parties.values.where((p) => p.balance > 0).toList()..sort((a, b) => b.balance.compareTo(a.balance));
-    final kpis = [
-      ('Aaj udhaar diya', store.gaveSince(t0), red), ('Aaj paise mile', store.gotSince(t0), green),
-      ('Is mahine mile', store.gotSince(m0), green), ('Kul lene hain', store.totalReceive, red),
-      ('Overdue rakam', od.fold<double>(0, (s, p) => s + p.balance), red), ('Kul dene hain', store.totalPay, green),
-    ];
-    return ListView(padding: EdgeInsets.all(12), children: [
-      GridView.count(
-        crossAxisCount: 2, shrinkWrap: true, physics: NeverScrollableScrollPhysics(), childAspectRatio: 2.3, mainAxisSpacing: 8, crossAxisSpacing: 8,
-        children: [
-          for (final k in kpis)
-            Card(child: Padding(padding: EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-              Text(tr(k.$1), style: TextStyle(fontSize: 12, color: Colors.black54)),
-              Text(rupees(k.$2), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: k.$3)),
-            ]))),
-        ],
-      ),
-      SizedBox(height: 16),
-      Text(tr('Pichhle 7 din'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-      Card(
-        child: Padding(
-          padding: EdgeInsets.all(8),
-          child: Table(columnWidths: {0: FlexColumnWidth(1.2)}, children: [
-            TableRow(children: [_C('Din', bold: true), _C('Udhaar diya', bold: true, right: true), _C('Paise mile', bold: true, right: true)]),
-            for (final d in _days)
-              TableRow(children: [
-                _C(d == 0 ? 'Aaj' : shortDate(t0 - d * 86400000)),
-                _C(rupees(store.gaveSince(t0 - d * 86400000, t0 - d * 86400000 + 86400000)), right: true, color: red),
-                _C(rupees(store.gotSince(t0 - d * 86400000, t0 - d * 86400000 + 86400000)), right: true, color: green),
-              ]),
-          ]),
-        ),
-      ),
-      SizedBox(height: 16),
-      Text('${tr('Due nikal gaya')} (${od.length})', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-      if (od.isEmpty) Padding(padding: EdgeInsets.all(8), child: Text(tr('Koi overdue nahi.'))),
-      for (final p in od)
-        Card(
-          margin: EdgeInsets.only(top: 8),
-          child: ListTile(
-            title: Text(p.name),
-            subtitle: Text('${tr('due')} ${fmtDue(p.due)}'),
-            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-              Text(rupees(p.balance), style: TextStyle(color: red, fontWeight: FontWeight.w800)),
-              IconButton(icon: Icon(Icons.chat, color: Color(0xFF25D366)), onPressed: () => openWhatsApp(p.phone, store.reminderText(p))),
-            ]),
-          ),
-        ),
-      SizedBox(height: 16),
-      Text(tr('Sabse zyada baaki'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-      for (final p in top.take(5))
-        Card(margin: EdgeInsets.only(top: 8), child: ListTile(title: Text(p.name), trailing: Text(rupees(p.balance), style: TextStyle(color: red, fontWeight: FontWeight.w800)))),
-    ]);
-  }
-}
-
-class _C extends StatelessWidget {
-  const _C(this.s, {this.bold = false, this.right = false, this.color});
-  final String s;
-  final bool bold, right;
-  final Color? color;
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-        child: Text(tr(s), textAlign: right ? TextAlign.right : TextAlign.left, style: TextStyle(fontWeight: bold ? FontWeight.w700 : null, color: color)),
-      );
 }
 
 // ---------------- More ----------------
@@ -396,9 +342,16 @@ class MoreTab extends StatelessWidget {
       SizedBox(height: 8),
       Card(child: Column(children: [
         ListTile(leading: Icon(Icons.translate), title: Text(tr('Bhasha')), subtitle: Text(langNames[lang] ?? lang), trailing: Icon(Icons.chevron_right), onTap: () => pickLanguage(context)),
+        ListTile(leading: const Icon(Icons.inventory_2_outlined), title: Text(tr('Items')), trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ItemsScreen()))),
+        ListTile(leading: const Icon(Icons.qr_code_2), title: const Text('UPI ID'), subtitle: Text(store.upi.isEmpty ? 'sharmastore@okaxis' : store.upi), trailing: const Icon(Icons.edit),
+            onTap: () => _editUpi(context)),
+        ListTile(leading: const Icon(Icons.restore_from_trash_outlined), title: Text(tr('Recycle bin')), subtitle: Text('${store.bin.length}'), trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RecycleBinScreen()))),
+        ListTile(leading: const Icon(Icons.upload_file), title: Text(tr('Excel/CSV se grahak import')), subtitle: const Text('Name, Phone, Balance'),
+            onTap: () => _import(context)),
         ListTile(leading: Icon(Icons.dataset_outlined), title: Text(tr('Demo data load karo')), onTap: () { store.loadSample(); _snack(context, 'Sample shop loaded'); }),
-        ListTile(leading: Icon(Icons.cloud_outlined), title: Text(tr('Server')), subtitle: Text(apiBase)),
-        ListTile(leading: Icon(Icons.lock_outline), title: Text(tr('Data aapke phone par rehta hai')), subtitle: Text(tr('Ledger is phone mein save hota hai'))),
+        const CloudTile(),
         ListTile(
           leading: Icon(Icons.delete_forever_outlined, color: red),
           title: Text(tr('Saara data mitao'), style: TextStyle(color: red)),
@@ -409,25 +362,142 @@ class MoreTab extends StatelessWidget {
             if (ok == true) store.reset();
           },
         ),
-        ListTile(leading: Icon(Icons.logout), title: Text(tr('Logout')), onTap: () { Api.token = null; store.setSession(null, null); }),
+        ListTile(leading: Icon(Icons.logout), title: Text(tr('Logout')), onTap: () => _logout(context)),
+        ListTile(leading: Icon(Icons.person_remove_outlined, color: red), title: Text(tr('Account delete karein'), style: TextStyle(color: red)), onTap: () => _deleteAccount(context)),
       ])),
     ]);
   }
 
   void _snack(BuildContext c, String s) => ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(s)));
 
-  Future<void> _editShop(BuildContext context) async {
-    final n = TextEditingController(text: store.shopName), o = TextEditingController(text: store.owner), p = TextEditingController(text: store.shopPhone);
+  Future<void> _logout(BuildContext context) async {
+    final synced = cloud.active;
     final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
-      title: Text(tr('Dukaan ki jaankari')),
-      content: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(controller: n, decoration: InputDecoration(labelText: tr('Dukaan ka naam'))),
-        SizedBox(height: 8),
-        TextField(controller: o, decoration: InputDecoration(labelText: tr('Maalik'))),
-        SizedBox(height: 8),
-        TextField(controller: p, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: tr('Mobile'))),
-      ]),
-      actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))), FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Save')))]));
-    if (ok == true && n.text.trim().isNotEmpty) store.setShop(n.text.trim(), o.text.trim(), p.text.trim());
+      title: Text(tr('Logout karein?')),
+      content: Text(tr(synced ? 'Aapka khata cloud par safe hai. Dobara login karke wapas milega.' : 'Khata is phone par rahega.')),
+      actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Nahi'))), FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Logout')))]));
+    if (ok != true) return;
+    if (synced) {
+      await cloud.push();
+      await store.fromWire({}); // a shared phone must not carry this khata into the next login
+    }
+    await cloud.forget();
+    Api.token = null;
+    await store.setSession(null, null);
   }
+
+  Future<void> _deleteAccount(BuildContext context) async {
+    final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
+      title: Text(tr('Account delete karein?')),
+      content: Text(tr('Aapka account, cloud backup aur is phone ka khata hamesha ke liye mit jayega. Yeh wapas nahi aayega.')),
+      actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Nahi'))),
+        FilledButton(style: FilledButton.styleFrom(backgroundColor: red), onPressed: () => Navigator.pop(c, true), child: Text(tr('Delete')))]));
+    if (ok != true) return;
+    try {
+      await cloud.deleteAccount();
+      await cloud.forget();
+      Api.token = null;
+      await store.setSession(null, null);
+    } on ApiError catch (e) {
+      if (context.mounted) _snack(context, e.message);
+    }
+  }
+
+  Future<void> _editUpi(BuildContext context) async {
+    final c = TextEditingController(text: store.upi);
+    final ok = await showDialog<bool>(context: context, builder: (d) => AlertDialog(
+      title: const Text('UPI ID'),
+      content: TextField(controller: c, autofocus: true, decoration: const InputDecoration(hintText: 'sharmastore@okaxis', helperText: 'Reminder aur bill par pay-me link + QR')),
+      actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Cancel'))), FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(tr('Save')))]));
+    if (ok == true) { store.upi = c.text.trim(); await store.save(); }
+  }
+
+  Future<void> _import(BuildContext context) async {
+    final files = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['csv']);
+    if (files.isEmpty || files.first.path == null) return;
+    final text = (await File(files.first.path!).readAsString()).replaceFirst('\ufeff', '');
+    final res = store.importParties(parseCsv(text));
+    await store.save();
+    if (context.mounted) _snack(context, '${res.$1} jode gaye${res.$2 > 0 ? ', ${res.$2} chhode' : ''}');
+  }
+}
+
+
+/// CSV parser that handles quotes, commas inside quotes, ; or tab separators.
+List<List<String>> parseCsv(String text) {
+  final rows = <List<String>>[];
+  var row = <String>[], cell = StringBuffer();
+  var q = false;
+  for (var i = 0; i < text.length; i++) {
+    final ch = text[i];
+    if (q) {
+      if (ch == '"') {
+        if (i + 1 < text.length && text[i + 1] == '"') { cell.write('"'); i++; } else { q = false; }
+      } else {
+        cell.write(ch);
+      }
+    } else if (ch == '"') {
+      q = true;
+    } else if (ch == ',' || ch == ';' || ch == '\t') {
+      row.add(cell.toString()); cell = StringBuffer();
+    } else if (ch == '\n' || ch == '\r') {
+      if (ch == '\r' && i + 1 < text.length && text[i + 1] == '\n') i++;
+      row.add(cell.toString()); rows.add(row); row = <String>[]; cell = StringBuffer();
+    } else {
+      cell.write(ch);
+    }
+  }
+  if (cell.isNotEmpty || row.isNotEmpty) { row.add(cell.toString()); rows.add(row); }
+  return rows.where((r) => r.any((c) => c.trim().isNotEmpty)).toList();
+}
+
+class RecycleBinScreen extends StatelessWidget {
+  const RecycleBinScreen({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) => Scaffold(
+        appBar: AppBar(title: Text(tr('Recycle bin'))),
+        body: store.bin.isEmpty
+            ? Center(child: Text(tr('Recycle bin khaali hai.')))
+            : ListView(padding: const EdgeInsets.all(12), children: [
+                for (var i = 0; i < store.bin.length; i++)
+                  Card(child: ListTile(
+                    title: Text('${store.bin[i]['party']} · ${tr(labels['${store.bin[i]['entry']['type']}'] ?? '${store.bin[i]['entry']['type']}')} ${rupees(numOf(store.bin[i]['entry']['amount']))}'),
+                    subtitle: Text('${tr('Delete kiya')}: ${DateTime.fromMillisecondsSinceEpoch(store.bin[i]['at'] as int).toString().substring(0, 16)}'),
+                    trailing: TextButton(onPressed: () async {
+                      await store.restoreFromBin(i);
+                      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Entry wapas aa gayi ✓'))));
+                    }, child: Text(tr('Wapas lao'))),
+                  )),
+              ]),
+      ),
+    );
+  }
+}
+
+/// Cloud backup status (shared with the web dashboard) with a "sync now" button.
+class CloudTile extends StatelessWidget {
+  const CloudTile({super.key});
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<SyncState>(
+        valueListenable: cloud.state,
+        builder: (context, s, _) {
+          final at = cloud.lastOk == 0 ? '' : DateFormat('d MMM, h:mm a').format(DateTime.fromMillisecondsSinceEpoch(cloud.lastOk));
+          final (icon, color, text) = switch (s) {
+            SyncState.syncing => (Icons.cloud_sync_outlined, Colors.black54, tr('Backup ho raha hai...')),
+            SyncState.done => (Icons.cloud_done_outlined, green, '${tr('Cloud backup chalu')} · $at'),
+            SyncState.offline => (Icons.cloud_off_outlined, Colors.orange, '${tr('Offline - internet aate hi backup hoga')}${at.isEmpty ? '' : ' · $at'}'),
+            SyncState.error => (Icons.error_outline, red, tr('Backup nahi hua. Dobara login karein.')),
+            _ => (Icons.phone_android, Colors.black54, tr(cloud.enabled ? 'Login karke cloud backup chalu karein' : 'Data aapke phone par rehta hai')),
+          };
+          return ListTile(
+            leading: Icon(icon, color: color),
+            title: Text(tr('Cloud backup')),
+            subtitle: Text(text),
+            trailing: cloud.active ? IconButton(icon: const Icon(Icons.sync), tooltip: tr('Abhi sync karo'), onPressed: s == SyncState.syncing ? null : cloud.pull) : null,
+          );
+        },
+      );
 }

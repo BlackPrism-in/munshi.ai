@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
   <header class="top">
@@ -29,7 +29,9 @@
   <nav class="tabs" role="tablist">
     <button role="tab" data-tab="dash" class="active">Dashboard</button>
     <button role="tab" data-tab="khata">Khata</button>
-    <button role="tab" data-tab="stock">Stock</button>
+    <button role="tab" data-tab="bills">Bills</button>
+    <button role="tab" data-tab="cash">Cashbook</button>
+    <button role="tab" data-tab="stock">Items</button>
     <button role="tab" data-tab="reports">Reports</button>
     <button role="tab" data-tab="test">Test</button>
     <button role="tab" data-tab="more">More</button>
@@ -86,15 +88,36 @@
         <input id="search" type="search" placeholder="Naam dhoondo…" aria-label="Search">
         <select id="filter" aria-label="Filter">
           <option value="all">Sab</option>
-          <option value="due">Baaki wale</option>
+          <option value="get">Aapko milenge</option>
+          <option value="give">Aapko dene hain</option>
+          <option value="settled">Hisaab saaf</option>
           <option value="overdue">Due nikal gaya</option>
+        </select>
+        <select id="sort" aria-label="Sort">
+          <option value="recent">Haal ki entry</option>
+          <option value="high">Zyada rakam</option>
+          <option value="low">Kam rakam</option>
+          <option value="name">Naam (A-Z)</option>
+          <option value="oldest">Purani entry</option>
         </select>
       </div>
       <button id="btn-add-party" class="primary wide">+ Naya grahak jodo</button>
       <form id="add-party" class="card form" hidden>
         <label>Naam <input id="ap-name" required maxlength="60" autocomplete="off"></label>
         <label>Mobile (WhatsApp) <input id="ap-phone" inputmode="tel" maxlength="15" autocomplete="off"></label>
-        <label>Opening balance ₹ <input id="ap-open" type="number" inputmode="decimal" placeholder="0"></label>
+        <button type="button" class="ghost" id="ap-contacts" hidden>📇 Contacts se chuno</button>
+        <div class="grid2">
+          <label>Opening balance ₹ <input id="ap-open" type="number" inputmode="decimal" placeholder="0"></label>
+          <label>Kisne diya? <select id="ap-open-dir"><option value="gave">Aapne diye (You gave)</option><option value="got">Aapko mile (You got)</option></select></label>
+        </div>
+        <fieldset class="pf-gst"><legend>Kaun hai?</legend>
+          <label><input type="radio" name="ap-kind" value="customer" checked> Grahak</label>
+          <label><input type="radio" name="ap-kind" value="supplier"> Supplier</label>
+        </fieldset>
+        <details><summary>GSTIN aur pata (optional)</summary>
+          <label>GSTIN <input id="ap-gstin" maxlength="15"></label>
+          <label>Pata <input id="ap-address" maxlength="160"></label>
+        </details>
         <div class="row gap end"><button type="button" id="ap-cancel" class="ghost">Cancel</button><button class="primary">Save</button></div>
       </form>
       <ul id="party-list" class="list"></ul>
@@ -103,6 +126,7 @@
 
     <!-- STOCK -->
     <section id="tab-stock" class="tab">
+      <div class="row gap"><button class="primary" id="btn-new-item">+ Naya item</button><span class="muted small">Price, GST aur HSN bills mein apne aap aayenge.</span></div>
       <form id="stock-form" class="card form inline">
         <input id="sf-item" placeholder="Item (atta, Maggi…)" required maxlength="40" autocomplete="off">
         <input id="sf-qty" type="number" inputmode="decimal" placeholder="Qty" required step="any">
@@ -114,8 +138,49 @@
       <p id="empty-stock" class="empty">Stock khaali hai. Supplier ke bill ki photo lo, ya upar se jodo.</p>
     </section>
 
+    <!-- BILLS -->
+    <section id="tab-bills" class="tab">
+      <div class="kpis" id="bill-kpi"></div>
+      <div class="row gap bill-bar">
+        <button class="primary" id="btn-new-bill">+ Naya bill</button>
+        <button class="ghost" id="btn-new-estimate">+ Estimate</button>
+        <input id="bill-search" type="search" placeholder="Bill no. ya naam dhoondo…">
+      </div>
+      <ul id="bill-list" class="list"></ul>
+    </section>
+
+    <!-- CASHBOOK -->
+    <section id="tab-cash" class="tab">
+      <div class="row gap"><label class="muted small">Din <input type="date" id="cash-day"></label></div>
+      <div class="kpis" id="cash-kpi"></div>
+      <div class="card form inline cash-form">
+        <input id="cf-amt" type="number" inputmode="decimal" min="0" step="any" placeholder="₹ amount">
+        <input id="cf-note" placeholder="Note (bikri, kiraya, bijli…)" maxlength="80">
+        <select id="cf-mode" aria-label="Mode"><option value="cash">Cash</option><option value="upi">UPI</option></select>
+        <select id="cf-cat" aria-label="Category"><option value="">Category (kharche ke liye)</option><option>Kiraya</option><option>Bijli-paani</option><option>Salary</option><option>Transport</option><option>Chai-nashta</option><option>Maal kharid</option><option>Marammat</option><option>Other</option></select>
+        <button type="button" class="ok" id="cf-in">+ Aaya (In)</button>
+        <button type="button" class="danger" id="cf-out">− Gaya (Out)</button>
+      </div>
+      <ul id="cash-list" class="list"></ul>
+    </section>
+
     <!-- REPORTS -->
     <section id="tab-reports" class="tab">
+      <div class="card range-card">
+        <div class="row gap">
+          <label class="muted small">Start <input type="date" id="rr-from"></label>
+          <label class="muted small">End <input type="date" id="rr-to"></label>
+          <button class="ghost small-btn" data-range="today">Aaj</button>
+          <button class="ghost small-btn" data-range="week">Is hafte</button>
+          <button class="ghost small-btn" data-range="month">Is mahine</button>
+          <button class="ghost small-btn" data-range="lastmonth">Pichhla mahina</button>
+          <button class="ghost small-btn" data-range="fy">Is saal (FY)</button>
+        </div>
+        <label class="muted small">Grahak / Supplier <select id="rr-party"><option value="">Sab grahak, sab entries</option></select></label>
+        <div class="kpis" id="rr-summary"></div>
+        <div class="row gap"><button class="primary" id="rr-excel">Excel download</button><button class="ghost" id="rr-pdf">PDF / Print</button><button class="ghost" id="rr-cash">Cashbook Excel</button></div>
+        <table class="results" id="rr-table"><thead><tr><th>Date</th><th>Party</th><th>Entry</th><th class="r">Diye</th><th class="r">Mile</th></tr></thead><tbody></tbody></table>
+      </div>
       <div class="kpis" id="kpis"></div>
       <h3>Pichhle 7 din</h3>
       <table class="results" id="week-table">
@@ -192,8 +257,16 @@
         <label>Dukaan ka naam <input id="s-name" maxlength="60" placeholder="Sharma Kirana Store"></label>
         <label>Maalik ka naam <input id="s-owner" maxlength="60"></label>
         <label>Mobile <input id="s-phone" inputmode="tel" maxlength="15"></label>
+        <label>UPI ID (pay-me link aur QR ke liye) <input id="s-upi" maxlength="60" placeholder="sharmastore@okaxis"></label>
         <div class="row end"><button class="primary">Save</button></div>
       </form>
+      <h3>Recycle bin</h3>
+      <ul id="bin-list" class="list compact"></ul>
+      <h3>Import</h3>
+      <div class="card form">
+        <label>Excel/CSV se grahak import (columns: Name, Phone, Balance) <input type="file" id="import-file" accept=".csv,text/csv"></label>
+        <p class="muted small">Excel mein: File → Save As → CSV.</p>
+      </div>
       <h3>Saari entries (log)</h3>
       <ul id="log-list" class="list log"></ul>
       <div class="row gap">
@@ -261,6 +334,46 @@
 
   <div id="toast" class="toast" hidden></div>
 
+  <datalist id="gst-rates"></datalist>
+  <!-- Item editor -->
+  <div id="item-dialog" class="sheet" hidden>
+    <form class="sheet-body form" id="item-form">
+      <h2>Item</h2>
+      <label>Naam <input id="it-name" maxlength="60" required></label>
+      <div class="grid2">
+        <label>Unit <input id="it-unit" maxlength="12" placeholder="kg / packet"></label>
+        <label>Stock (qty) <input id="it-qty" type="number" step="any"></label>
+        <label>Bikri rate ₹ <input id="it-price" type="number" step="any" min="0"></label>
+        <label>Kharid rate ₹ <input id="it-cost" type="number" step="any" min="0"></label>
+        <label>GST % <input id="it-gst" type="number" step="any" min="0" list="gst-rates"></label>
+        <label>HSN/SAC <input id="it-hsn" maxlength="8" inputmode="numeric"></label>
+        <label>Kam stock alert <input id="it-low" type="number" step="any" min="0"></label>
+      </div>
+      <div class="row gap end"><button type="button" class="ghost" id="it-cancel">Cancel</button><button class="primary">Save</button></div>
+    </form>
+  </div>
+  <!-- Bill editor -->
+  <div id="bill-dialog" class="sheet" hidden>
+    <form class="sheet-body form bill-body" id="bill-form">
+      <h2 id="bill-title">Naya bill</h2>
+      <div class="grid2">
+        <label>Grahak <input id="bl-party" list="bl-parties" maxlength="60" placeholder="Naam (cash bill ke liye khaali)"></label>
+        <label>Grahak GSTIN (B2B) <input id="bl-gstin" maxlength="15" placeholder="Optional"></label>
+        <label>Date <input id="bl-date" type="date"></label>
+        <label id="bl-mode-row">Payment <select id="bl-mode"><option value="credit">Udhaar</option><option value="cash">Cash</option><option value="upi">UPI</option></select></label>
+      </div>
+      <datalist id="bl-parties"></datalist><datalist id="bl-items"></datalist>
+      <div class="table-wrap"><table class="bill-lines">
+        <thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Rate ₹</th><th id="bl-head-gst">GST %</th><th id="bl-head-hsn">HSN</th><th class="r">Amount</th><th></th></tr></thead>
+        <tbody id="bl-lines"></tbody>
+      </table></div>
+      <button type="button" class="ghost" id="bl-add-line">+ Item jodo</button>
+      <label>Note <input id="bl-note" maxlength="120"></label>
+      <div class="bill-totals" id="bl-totals"></div>
+      <div class="row gap end"><button type="button" class="ghost" id="bl-cancel">Cancel</button><button class="primary">Save</button></div>
+    </form>
+  </div>
+
   <!-- Login -->
   <div id="login" class="login" hidden>
     <div class="login-card">
@@ -316,8 +429,9 @@
 
   <script src="benchmark-script.js?v=3"></script>
   <script src="i18n.js?v=2"></script>
-  <script src="app.js?v=10"></script>
-  <script src="cloud.js?v=2"></script>
+  <script src="app.js?v=12"></script>
+  <script src="cloud.js?v=3"></script>
   <script src="profile.js?v=1"></script>
+  <script src="biz.js?v=2"></script>
 </body>
 </html>

@@ -85,6 +85,7 @@
     if (e.stock && db.items[e.stock.key]) db.items[e.stock.key].qty = Math.round((db.items[e.stock.key].qty - e.stock.delta) * 1000) / 1000;
     p.entries = p.entries.filter((x) => x.id !== id);
     db.log = db.log.filter((x) => x.id !== id);
+    db.bin = [{ pk, party: p.name, entry: e, at: Date.now() }, ...(db.bin || [])].slice(0, 200);
     db.deleted = [...(db.deleted || []), id].slice(-5000); // so the deletion also reaches the cloud backup
     recompute(p); save(); render();
   }
@@ -102,7 +103,8 @@
     return I18N.tr("reminder_msg").replace("{name}", p.name).replace("{shop}", shop).replace("{amount}", fmt(p.balance))
       .replace("{due}", d ? ` (${I18N.tr("due")} ${fmtDue(d)})` : "")
       .replace(new RegExp(`(${p.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})\\s+(ji|जी)(?=[\\s,।.!]|$)`, "i"), (m, n) => (/(\bji|जी)$/i.test(n) ? n : m))
-      + (db.shop.phone ? " — " + db.shop.phone : "");
+      + (db.shop.phone ? " — " + db.shop.phone : "")
+      + (db.shop.upi && window.MunshiBiz ? `\n${I18N.tr("UPI se pay karein")}: ${MunshiBiz.upiLink(p.balance, db.shop.name)}` : "");
   }
   function waLink(p, text) {
     const num = String(p.phone || "").replace(/\D/g, "");
@@ -131,8 +133,17 @@
     const parties = all
       .filter(([, p]) => (p.kind === "supplier") === (kind === "supplier"))
       .filter(([k]) => !q || k.includes(q))
-      .filter(([, p]) => f === "all" || (f === "due" ? Math.abs(p.balance) > 0 : isOverdue(p)))
-      .sort((a, b) => (b[1].entries.at(-1)?.t || b[1].created) - (a[1].entries.at(-1)?.t || a[1].created));
+      .filter(([, p]) => f === "all" || (f === "get" ? p.balance > 0 : f === "give" ? p.balance < 0 : f === "settled" ? Math.abs(p.balance) < 0.01 : f === "due" ? Math.abs(p.balance) > 0 : isOverdue(p)))
+      .sort(({ 1: a }, { 1: b }) => {
+        const last = (p) => p.entries.at(-1)?.t || p.created;
+        switch ($("#sort")?.value) {
+          case "high": return Math.abs(b.balance) - Math.abs(a.balance);
+          case "low": return Math.abs(a.balance) - Math.abs(b.balance);
+          case "name": return a.name.localeCompare(b.name);
+          case "oldest": return last(a) - last(b);
+          default: return last(b) - last(a);
+        }
+      });
     $("#party-list").innerHTML = parties.map(([k, p]) => {
       const [what, cls] = balanceWords(p);
       const last = p.entries.at(-1);
@@ -147,20 +158,24 @@
     $("#empty-khata").hidden = all.length > 0;
 
     const items = Object.entries(db.items).sort((a, b) => a[1].name.localeCompare(b[1].name));
-    $("#stock-list").innerHTML = items.map(([k, i]) =>
-      `<li class="party-row" data-item="${esc(k)}"><span class="avatar">${esc(i.name.slice(0, 1).toUpperCase())}</span><div class="grow party-name">${esc(i.name)}</div>
-       <span class="amt ${i.qty < 5 ? "recv" : ""}">${esc(i.qty)} ${esc(i.unit)}${i.qty < 5 ? '<div class="party-sub">kam hai</div>' : ""}</span></li>`).join("");
+    $("#stock-list").innerHTML = items.map(([k, i]) => {
+      const low = i.qty <= (i.lowAt ?? 5);
+      const meta = [i.price != null ? `₹${i.price}/${i.unit || "pc"}` : "", i.gstRate != null ? `GST ${i.gstRate}%` : "", i.hsn ? `HSN ${i.hsn}` : ""].filter(Boolean).join(" · ");
+      return `<li class="party-row" data-item="${esc(k)}"><span class="avatar">${esc(i.name.slice(0, 1).toUpperCase())}</span><div class="grow"><div class="party-name">${esc(i.name)}</div><div class="party-sub">${esc(meta) || esc(I18N.tr("Price aur GST jodne ke liye dabayein"))}</div></div>
+       <span class="amt ${low ? "recv" : ""}">${esc(i.qty)} ${esc(i.unit)}${low ? '<div class="party-sub">kam hai</div>' : ""}</span></li>`;
+    }).join("");
     $("#empty-stock").hidden = items.length > 0;
 
     $("#log-list").innerHTML = db.log.slice(0, 100).map((l) =>
       `<li><b>${esc(LABEL[l.type] || l.type)}</b> · ${esc(l.party || "")} ${l.amount ? fmt(l.amount) : ""} ${l.item ? "· " + esc(l.item) + " " + esc(l.qty || "") + " " + esc(l.unit || "") : ""}
        <div class="party-sub">${new Date(l.t).toLocaleString("en-IN")} · via ${esc(l.source)}</div></li>`).join("") || '<li class="muted">Abhi koi entry nahi.</li>';
 
-    $("#s-name").value = db.shop.name; $("#s-owner").value = db.shop.owner; $("#s-phone").value = db.shop.phone;
+    $("#s-name").value = db.shop.name || ""; $("#s-owner").value = db.shop.owner || ""; $("#s-phone").value = db.shop.phone || ""; $("#s-upi").value = db.shop.upi || "";
     renderReports();
     renderDashboard();
     renderBench();
     if (openParty) renderParty();
+    document.dispatchEvent(new CustomEvent("munshi:render"));
   }
 
   function renderDashboard() {
@@ -327,22 +342,32 @@
   $("#overdue-list").addEventListener("click", openFromList);
   $("#search").addEventListener("input", render);
   $("#filter").addEventListener("change", render);
+  $("#sort").addEventListener("change", render);
   $$(".seg button").forEach((b) => b.addEventListener("click", () => {
     kind = b.dataset.kind;
     $$(".seg button").forEach((x) => x.classList.toggle("active", x === b));
     render();
   }));
-  $("#btn-add-party").addEventListener("click", () => { $("#add-party").hidden = false; $("#ap-name").focus(); });
+  $("#btn-add-party").addEventListener("click", () => {
+    $("#add-party").hidden = false;
+    const r = document.querySelector(`input[name="ap-kind"][value="${kind}"]`); if (r) r.checked = true;
+    $("#ap-name").focus();
+  });
   $("#ap-cancel").addEventListener("click", () => { $("#add-party").hidden = true; });
   $("#add-party").addEventListener("submit", (e) => {
     e.preventDefault();
     const name = $("#ap-name").value.trim();
     if (!name) return;
     if (db.parties[keyOf(name)]) { toast("Yeh naam pehle se hai"); return showParty(keyOf(name)); }
-    const p = party(name, kind);
+    const who = document.querySelector('input[name="ap-kind"]:checked')?.value || kind;
+    const p = party(name, who);
     p.phone = $("#ap-phone").value.trim();
-    const open = Number($("#ap-open").value) || 0;
-    if (open) apply({ type: "import_khata", party: name, amount: kind === "supplier" ? -Math.abs(open) : open, note: "Opening balance" }, "manual");
+    const g = $("#ap-gstin").value.trim().toUpperCase();
+    if (g) p.gstin = g;
+    if ($("#ap-address").value.trim()) p.address = $("#ap-address").value.trim();
+    const open = Math.abs(Number($("#ap-open").value) || 0);
+    // "You gave" = they owe you (+); "You got" = you owe them (−), same as Khatabook.
+    if (open) apply({ type: "import_khata", party: name, amount: $("#ap-open-dir").value === "got" ? -open : open, note: "Opening balance" }, "manual");
     save();
     $("#add-party").reset(); $("#add-party").hidden = true;
     render(); showParty(keyOf(name));
@@ -365,6 +390,7 @@
   });
   $("#stock-list").addEventListener("click", (e) => {
     const li = e.target.closest("[data-item]"); if (!li) return;
+    if (window.MunshiBiz) return MunshiBiz.editItem(li.dataset.item);
     const it = db.items[li.dataset.item];
     $("#sf-item").value = it.name; $("#sf-unit").value = it.unit; $("#sf-qty").focus();
   });
@@ -372,7 +398,7 @@
   // ---------- Settings ----------
   $("#shop-form").addEventListener("submit", (e) => {
     e.preventDefault();
-    db.shop = { name: $("#s-name").value.trim(), owner: $("#s-owner").value.trim(), phone: $("#s-phone").value.trim() };
+    db.shop = { ...db.shop, name: $("#s-name").value.trim(), owner: $("#s-owner").value.trim(), phone: $("#s-phone").value.trim(), upi: $("#s-upi").value.trim() };
     save(); render(); toast("Dukaan ki jaankari save ho gayi ✓");
   });
 
@@ -728,6 +754,7 @@
   if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => {};
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
   document.addEventListener("munshi:lang", render);
+  window.MunshiApp = { apply: (a, src) => apply(a, src), toast: (m) => toast(m), LABEL };
   window.Munshi = {
     get db() { return db; },
     replace(next) { db = { ...blank(), ...next }; try { localStorage.setItem(STORE_KEY, JSON.stringify(db)); } catch { /* ignore */ } render(); },

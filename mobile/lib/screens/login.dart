@@ -5,6 +5,7 @@ import '../api.dart';
 import '../i18n.dart';
 import '../main.dart';
 import '../store.dart';
+import '../sync.dart';
 
 /// WhatsApp OTP login (same flow as PrismGo): number -> 6-digit code on WhatsApp -> verify.
 class LoginScreen extends StatefulWidget {
@@ -39,6 +40,7 @@ class _LoginScreenState extends State<LoginScreen> {
       final r = await Api.verifyOtp(_sentTo!, _code.text, _challenge);
       Api.token = r['token'];
       await store.setSession(r['token'], r['phone']);
+      cloud.start();
     } on ApiError catch (e) {
       setState(() => _error = e.message);
     } finally {

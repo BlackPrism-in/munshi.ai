@@ -271,3 +271,31 @@ body.pv-open .dock { display: none; }
 .otp-code { text-align: center; letter-spacing: 10px; font-size: 1.4rem; }
 .dev-code { background: #fff3cd; color: #1b1f1d; border-radius: 8px; padding: 8px 10px; margin: 0; }
 #otp-step-code .primary { width: 100%; }
+
+/* ---- v7: Phase B (items, bills, cashbook, range reports) ---- */
+.bill-bar input { flex: 1; min-width: 180px; }
+.bill-row .bill-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.bill-row.cancelled { opacity: .55; }
+.bill-row.cancelled .amt { text-decoration: line-through; }
+.small-btn.danger { color: var(--danger); }
+a.small-btn { text-decoration: none; color: inherit; border: 1px solid var(--line); border-radius: 10px; }
+.bill-body { max-width: 900px; }
+.table-wrap { overflow-x: auto; }
+.bill-lines { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.bill-lines th, .bill-lines td { padding: 4px; text-align: left; border-bottom: 1px solid var(--line); }
+.bill-lines input { padding: 6px 8px; min-width: 60px; }
+.bill-lines td:first-child input { min-width: 150px; }
+.bill-lines .r, .results .r { text-align: right; white-space: nowrap; }
+.bill-totals { display: grid; gap: 4px; justify-items: end; }
+.bill-totals div { display: flex; gap: 16px; }
+.bill-totals .grand { font-size: 1.2rem; }
+.cash-form { grid-template-columns: 1fr 2fr auto auto auto; }
+@media (max-width: 620px) { .cash-form { grid-template-columns: 1fr 1fr; } }
+.range-card { display: grid; gap: 12px; margin-bottom: 14px; }
+.range-card label { display: grid; gap: 2px; }
+.range-card input[type=date] { width: auto; }
+@media print {
+  body.print-report .top, body.print-report .tabs, body.print-report .dock, body.print-report .tab:not(#tab-reports), body.print-report #tab-reports > :not(.range-card), body.print-report .range-card .row { display: none !important; }
+  body.print-report #tab-reports { display: block !important; }
+  body.print-report { padding: 0 !important; }
+}

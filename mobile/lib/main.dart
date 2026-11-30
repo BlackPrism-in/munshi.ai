@@ -6,6 +6,7 @@ import 'screens/home.dart';
 import 'screens/login.dart';
 import 'screens/onboarding.dart';
 import 'store.dart';
+import 'sync.dart';
 
 final store = Store();
 
@@ -19,6 +20,8 @@ Future<void> main() async {
   await store.load();
   Api.token = store.token;
   runApp(const MunshiApp());
+  cloud.start(); // background: pull + merge the cloud backup, then keep it updated
+
 }
 
 class MunshiApp extends StatelessWidget {
