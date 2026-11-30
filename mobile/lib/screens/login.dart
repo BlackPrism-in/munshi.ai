@@ -56,7 +56,7 @@ class _LoginScreenState extends State<LoginScreen> {
           Icon(Icons.menu_book_rounded, size: 64, color: Colors.white),
           SizedBox(height: 12),
           Text(tr('Munshi'), textAlign: TextAlign.center, style: t.headlineMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w700)),
-          Text(tr('Bolo ya photo lo — khata ho gaya'), textAlign: TextAlign.center, style: t.bodyLarge?.copyWith(color: Colors.white70)),
+          Text(tr('Aapki awaaz, aapka hisaab'), textAlign: TextAlign.center, style: t.bodyLarge?.copyWith(color: Colors.white70)),
           SizedBox(height: 32),
           Card(
             child: Padding(

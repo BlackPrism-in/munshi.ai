@@ -32,7 +32,7 @@ class _HomeScreenState extends State<HomeScreen> {
         appBar: AppBar(
           title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(store.shopName, style: TextStyle(fontWeight: FontWeight.w700)),
-            Text(tr('Munshi · AI khata'), style: TextStyle(fontSize: 12, color: Colors.white70)),
+            Text(tr('Aapki awaaz, aapka hisaab'), style: TextStyle(fontSize: 12, color: Colors.white70)),
           ]),
         ),
         body: [DashboardTab(key: ValueKey(0)), StockTab(key: ValueKey(1)), ReportsTab(key: ValueKey(2)), MoreTab(key: ValueKey(3))][_tab],
