@@ -6,10 +6,17 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 8080;
-const MODEL = process.env.GEMINI_MODEL || "gemini-flash-latest";
+// Comma-separated fallback chain: if a model is busy (503), times out (504) or errors, the next one is tried.
+const MODELS = (process.env.GEMINI_MODELS || process.env.GEMINI_MODEL || "gemini-3.5-flash-lite,gemini-3.8-flash,gemini-3.7-flash")
+  .split(",").map((s) => s.trim()).filter(Boolean);
+const MODEL = MODELS[0];
+const PER_MODEL_TIMEOUT_MS = Number(process.env.PER_MODEL_TIMEOUT_MS || 12000);
+// Bookkeeping needs speed, not long reasoning: "low" by default; set GEMINI_THINKING="" to use the model default.
+const THINKING = process.env.GEMINI_THINKING ?? "low";
 const MOCK = process.env.MOCK === "1" || !process.env.GEMINI_API_KEY;
 
-const ai = MOCK ? null : new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+const AI_TIMEOUT_MS = Number(process.env.AI_TIMEOUT_MS || 30000);
+const ai = MOCK ? null : new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY, httpOptions: { timeout: AI_TIMEOUT_MS } });
 
 const MAX_IMAGES = 6;
 const MAX_B64 = 8 * 1024 * 1024; // ~6 MB binary per audio/image part
@@ -108,10 +115,13 @@ function systemPrompt(ctx) {
 Today is ${today}. The shopkeeper speaks Hindi, Hinglish, Bangla-mix, Nepali-mix or English, often with background noise, and may correct themselves mid-sentence ("nahi nahi, 15 kilo") - always use the corrected value.
 Turn the input (voice, photos, text) into ledger actions.
 Rules:
+- add_credit with item + qty already reduces stock: NEVER add a separate update_stock for the same goods. Use update_stock only for stock movement with no customer (received, sold for cash, damaged).
+- Several items with ONE total amount = one add_credit per item, but the total goes on the FIRST item only; the other items get amount 0. Never repeat the same amount on several actions.
 - udhaar / baaki / credit diya / le gaya = add_credit. Paise diye / jama / payment aaya / UPI kiya (by customer) = record_payment.
 - A supplier bill photo = add_purchase per bill (amount = bill total) plus item lines as update_stock with positive qty, party = supplier name.
 - If the shopkeeper says they paid part of a bill, also add make_payment for that part.
 - A photographed paper khata / ledger page = one import_khata per customer line with their outstanding balance as amount. Unreadable lines: needs_review=true.
+- If no quantity or unit is said, use qty 0 and empty unit (don't guess 1). If no customer is named (cash sale, stock arrived), leave party empty.
 - Never invent amounts, names or quantities. If missing or unclear, set needs_review=true and say what is unclear in readback.
 - Keep numbers exactly as spoken or printed. "dedh sau" = 150, "dhai hazaar" = 2500, "sava" = 1.25x.
 - A question like "Sharma ji ka kitna baaki hai?" = query_balance; answer it from context balances.
@@ -165,21 +175,52 @@ app.post("/api/parse", rateLimit, async (req, res) => {
     }
     if (!text.trim()) parts.push({ text: audio && images.length ? "Use the voice instruction together with the photo(s)." : audio ? "Process this voice entry." : "Process these photo(s)." });
 
-    const result = await ai.models.generateContent({
-      model: MODEL,
-      contents: [{ role: "user", parts }],
-      config: {
-        systemInstruction: systemPrompt(context),
-        responseMimeType: "application/json",
-        responseSchema,
-        temperature: 0.1,
-      },
-    });
-    const parsed = JSON.parse(result.text);
+    const system = systemPrompt(context);
+    let parsed, used, lastErr;
+    // Each model gets one retry after a short pause when Google rate-limits (429).
+    const attempts = MODELS.flatMap((m, i) => (i === 0 ? [m, m] : [m]));
+    for (const [i, model] of attempts.entries()) {
+      if (i === 1 && !/429|RESOURCE_EXHAUSTED/.test(String(lastErr?.message || ""))) continue;
+      if (i === 1) await new Promise((r) => setTimeout(r, 2500));
+      try {
+        const result = await ai.models.generateContent({
+          model,
+          contents: [{ role: "user", parts }],
+          config: {
+            systemInstruction: system,
+            responseMimeType: "application/json",
+            responseSchema,
+            temperature: 0.1,
+            httpOptions: { timeout: PER_MODEL_TIMEOUT_MS },
+            ...(THINKING && !model.includes("lite") ? { thinkingConfig: { thinkingLevel: THINKING } } : {}),
+          },
+        });
+        parsed = JSON.parse(result.text);
+        used = model;
+        break;
+      } catch (err) {
+        lastErr = err;
+        log("warn", "model failed, trying next", { model, err: String(err?.message || err).slice(0, 200) });
+      }
+    }
+    if (!parsed) throw lastErr;
     if (!Array.isArray(parsed.actions)) parsed.actions = [];
+    // Guard: a credit sale already moves stock, so drop a duplicate stock-out for the same party + item.
+    const credited = new Set(parsed.actions.filter((a) => a.type === "add_credit" && a.item)
+      .map((a) => `${(a.party || "").toLowerCase()}|${a.item.toLowerCase()}`));
+    parsed.actions = parsed.actions.filter((a) => !(a.type === "update_stock" && (a.qty || 0) < 0 &&
+      credited.has(`${(a.party || "").toLowerCase()}|${(a.item || "").toLowerCase()}`)));
+    // Guard: one spoken total split across items must not be booked twice.
+    const seenAmount = new Set();
+    for (const a of parsed.actions) {
+      if (a.type !== "add_credit" || !a.amount) continue;
+      const k = `${(a.party || "").toLowerCase()}|${a.amount}`;
+      if (seenAmount.has(k)) { a.amount = 0; a.note = [a.note, "amount counted on first item"].filter(Boolean).join("; "); }
+      else seenAmount.add(k);
+    }
     const latency_ms = Date.now() - t0;
-    log("info", "parse", { latency_ms, actions: parsed.actions.length, audio: !!audio, images: images.length });
-    res.json({ ...parsed, latency_ms, model: MODEL });
+    log("info", "parse", { model: used, latency_ms, actions: parsed.actions.length, audio: !!audio, images: images.length });
+    res.json({ ...parsed, latency_ms, model: used });
   } catch (err) {
     log("error", "parse failed", { err: String(err?.message || err).slice(0, 500) });
     res.status(502).json({ error: "Munshi could not understand that. Please try again." });
