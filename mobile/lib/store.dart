@@ -264,7 +264,10 @@ class Store extends ChangeNotifier {
             .replaceAll('{name}', p.name)
             .replaceAll('{shop}', shop)
             .replaceAll('{amount}', rupees(p.balance))
-            .replaceAll('{due}', p.due.isNotEmpty ? ' (${i18n.tr('due')} ${fmtDue(p.due)})' : '') +
+            .replaceAll('{due}', p.due.isNotEmpty ? ' (${i18n.tr('due')} ${fmtDue(p.due)})' : '')
+            // "Sharma ji" + template's "ji" must not become "Sharma ji ji".
+            .replaceAllMapped(RegExp('(${RegExp.escape(p.name)})\\s+(ji|जी)(?=[\\s,।.!]|\$)', caseSensitive: false),
+                (m) => RegExp(r'(\bji|जी)$', caseSensitive: false).hasMatch(p.name) ? p.name : m[0]!) +
         (shopPhone.isNotEmpty ? ' — $shopPhone' : '');
   }
 

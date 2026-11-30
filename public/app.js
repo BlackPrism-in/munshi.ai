@@ -97,7 +97,9 @@
     const shop = db.shop.name || I18N.tr("Munshi");
     const d = dueOf(p);
     return I18N.tr("reminder_msg").replace("{name}", p.name).replace("{shop}", shop).replace("{amount}", fmt(p.balance))
-      .replace("{due}", d ? ` (${I18N.tr("due")} ${fmtDue(d)})` : "") + (db.shop.phone ? " — " + db.shop.phone : "");
+      .replace("{due}", d ? ` (${I18N.tr("due")} ${fmtDue(d)})` : "")
+      .replace(new RegExp(`(${p.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})\\s+(ji|जी)(?=[\\s,।.!]|$)`, "i"), (m, n) => (/(\bji|जी)$/i.test(n) ? n : m))
+      + (db.shop.phone ? " — " + db.shop.phone : "");
   }
   function waLink(p, text) {
     const num = String(p.phone || "").replace(/\D/g, "");
