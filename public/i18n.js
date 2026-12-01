@@ -4,7 +4,7 @@
 (() => {
   "use strict";
   const KEY = "munshi.lang", OB = "munshi.onboarded";
-  let dict = {}, langs = { en: "English", hi: "हिन्दी", bn: "বাংলা", ne: "नेपाली", mr: "मराठी" }, tts = {};
+  let dict = {}, langs = { en: "English", hi: "हिन्दी", bn: "বাংলা", ne: "नेपाली", mr: "मराठी" }, tts = {}, voice = {};
   let lang = "hi";
   try { lang = localStorage.getItem(KEY) || "hi"; } catch { /* private mode */ }
 
@@ -82,10 +82,10 @@
     document.body.appendChild(el);
   }
 
-  window.I18N = { tr, setLang, get lang() { return lang; }, get tts() { return tts[lang] || "hi-IN"; }, get langs() { return langs; } };
+  window.I18N = { tr, setLang, get lang() { return lang; }, get tts() { return tts[lang] || "hi-IN"; }, get langs() { return langs; }, get voice() { return voice; } };
 
-  fetch("i18n.json?v=5").then((r) => r.json()).then((j) => {
-    dict = j.strings || {}; langs = j.langs || langs; tts = j.tts || {};
+  fetch("i18n.json?v=7").then((r) => r.json()).then((j) => {
+    dict = j.strings || {}; langs = j.langs || langs; tts = j.tts || {}; voice = j.voice || {};
     const sel = document.getElementById("lang-select");
     if (sel) {
       sel.innerHTML = Object.entries(langs).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");

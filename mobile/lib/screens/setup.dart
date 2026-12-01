@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_native_contact_picker/flutter_native_contact_picker.dart';
+import 'package:flutter_tts/flutter_tts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 
 import '../i18n.dart';
 import '../main.dart';
+import '../setup_voice.dart';
 import '../store.dart';
 
 /// Business setup as a short conversation: Munshi asks one question at a time, mostly answered with one tap.
@@ -16,6 +20,10 @@ class SetupScreen extends StatefulWidget {
 
 /// What to do right after setup (picked in the last question); HomeScreen runs it once.
 String pendingStart = '';
+
+/// Tests feed recognised speech through this, as the microphone would.
+@visibleForTesting
+void Function(String said)? setupHeardForTest;
 
 const businessSizes = [
   ('micro', '🧍', 'Sirf main', 'Akela chalata hoon'),
@@ -70,6 +78,18 @@ class _SetupScreenState extends State<SetupScreen> {
   int _step = 0;
   String? _error;
 
+  // Voice: Munshi reads each question aloud; the mic answers it. After the first spoken answer it listens again
+  // after every question, so the whole setup can be done hands-free.
+  final _tts = FlutterTts();
+  final _stt = SpeechToText();
+  bool _speak = true; // read questions aloud (speaker button in the app bar, remembered)
+  bool _handsFree = false;
+  bool _listening = false;
+  bool _sttReady = false;
+  String _heard = '';
+  int _misses = 0;
+  int _turn = 0; // anything still in flight for an older question is dropped
+
   List<String> get _steps => [
         'name', 'shop', 'type', 'size', 'turnover', 'gst',
         if (_gst == true) 'gstin',
@@ -83,11 +103,143 @@ class _SetupScreenState extends State<SetupScreen> {
   void initState() {
     super.initState();
     _text.text = _name;
+    setupHeardForTest = _onHeard;
+    SharedPreferences.getInstance().then((p) {
+      if (!mounted) return;
+      setState(() => _speak = p.getBool('setupVoice') ?? true);
+      _say(null);
+    });
+  }
+
+  @override
+  void dispose() {
+    if (setupHeardForTest == _onHeard) setupHeardForTest = null;
+    _turn++;
+    _quiet();
+    super.dispose();
+  }
+
+  void _quiet() {
+    try { _tts.stop(); } catch (_) {}
+    try { _stt.cancel(); } catch (_) {}
+  }
+
+  /// Speak [text] (default: the current question and its tip), then listen if the conversation is hands-free.
+  Future<void> _say(String? text) async {
+    final turn = ++_turn;
+    if (_listening) {
+      try { await _stt.cancel(); } catch (_) {}
+      if (mounted) setState(() => _listening = false);
+    }
+    if (_speak) {
+      try {
+        final code = ttsCodes[lang] ?? 'hi-IN';
+        await _tts.stop();
+        await _tts.setLanguage(await _tts.isLanguageAvailable(code) == true ? code : 'hi-IN');
+        await _tts.awaitSpeakCompletion(true);
+        await _tts.speak(text ?? [_question(_cur), _tip(_cur)].whereType<String>().join(' '));
+      } catch (_) {/* no speech engine: the question is on screen anyway */}
+    }
+    if (mounted && turn == _turn && _handsFree) _listen();
+  }
+
+  Future<void> _listen() async {
+    if (_listening) return;
+    try { await _tts.stop(); } catch (_) {}
+    final turn = _turn;
+    try {
+      if (!_sttReady) {
+        _sttReady = await _stt.initialize(
+          onStatus: (st) { if ((st == 'done' || st == 'notListening') && mounted && _listening && _heard.isEmpty) setState(() => _listening = false); },
+          onError: (e) { if (mounted) setState(() { _listening = false; _handsFree = false; }); }, // silence: wait for a tap
+        );
+        if (!_sttReady) {
+          if (mounted) setState(() { _handsFree = false; _error = tr('Mic ki permission chahiye.'); });
+          return;
+        }
+      }
+      if (!mounted || turn != _turn) return;
+      final want = (ttsCodes[lang] ?? 'hi-IN').replaceAll('-', '_');
+      final locales = await _stt.locales();
+      final localeId = locales.any((l) => l.localeId == want) ? want : locales.any((l) => l.localeId == 'hi_IN') ? 'hi_IN' : null;
+      setState(() { _listening = true; _heard = ''; _error = null; });
+      await _stt.listen(
+        listenOptions: SpeechListenOptions(partialResults: true, cancelOnError: true, localeId: localeId,
+            pauseFor: const Duration(seconds: 3), listenFor: const Duration(seconds: 20),
+            listenMode: const {'name', 'shop', 'gstin', 'upi'}.contains(_cur) ? ListenMode.dictation : ListenMode.confirmation),
+        onResult: (r) {
+          if (!mounted || turn != _turn) return;
+          setState(() => _heard = r.recognizedWords);
+          if (r.finalResult) _onHeard(r.recognizedWords);
+        },
+      );
+    } catch (_) {
+      if (mounted) setState(() { _listening = false; _handsFree = false; });
+    }
+  }
+
+  void _tapMic() {
+    if (_listening) {
+      try { _stt.stop(); } catch (_) {} // ends now; the final words still arrive
+      return;
+    }
+    _handsFree = true;
+    _misses = 0;
+    _listen();
+  }
+
+  Future<void> _toggleSpeak() async {
+    setState(() => _speak = !_speak);
+    if (!_speak) { try { await _tts.stop(); } catch (_) {} }
+    (await SharedPreferences.getInstance()).setBool('setupVoice', _speak);
+  }
+
+  /// A spoken reply to the current question.
+  void _onHeard(String said) {
+    setState(() => _listening = false);
+    final h = parseSetupVoice(_cur, said);
+    if (!h.understood) return _missed();
+    _misses = 0;
+    switch (_cur) {
+      case 'name' || 'shop' || 'gstin':
+        _text.text = h.text!;
+        _submitText();
+      case 'upi':
+        if (h.later) { _upi = ''; _next(); } else { _text.text = h.text ?? ''; _submitText(); }
+      case 'type' || 'size' || 'turnover' || 'start':
+        if (h.pick == null) return _missed();
+        setState(() => switch (_cur) { 'type' => _type = h.pick!, 'size' => _size = h.pick!, 'turnover' => _turnover = h.pick!, _ => _start = h.pick! });
+        _next();
+      case 'gst':
+        if (h.yes == null) return _missed();
+        setState(() { _gst = h.yes; if (h.yes == false) _gstin = ''; });
+        _next();
+      case 'features':
+        if (h.next) return _next();
+        setState(() { _featsTouched = true; _feats..addAll(h.add)..removeAll(h.remove.difference({'khata'})); });
+        _say(tr('Theek hai. Aur kuch badalna hai? Nahi to "aage" boliye.'));
+      default:
+        if (h.yes == true) { _finish(); } else { _missed(); }
+    }
+  }
+
+  void _missed() {
+    _misses++;
+    if (_misses >= 3) _handsFree = false; // stop asking again and again; taps still work
+    final msg = tr(_misses >= 3 ? 'Samajh nahi aaya. Neeche chuniye ya likhiye.' : 'Samajh nahi aaya. Dobara boliye ya neeche chuniye.');
+    setState(() => _error = msg);
+    _say(msg);
+  }
+
+  /// A wrong GSTIN/UPI/empty name: show it, and say it when the conversation is by voice.
+  void _fail(String msg) {
+    setState(() => _error = msg);
+    if (_handsFree) _say(msg);
   }
 
   String _question(String s) => switch (s) {
         'name' => tr('Namaste! Main Munshi hoon, aapka hisaab-kitaab sambhalunga. Aapka naam kya hai?'),
-        'shop' => '${_name.isEmpty ? '' : '${_name.split(' ').first} ji, '}${tr('aapke business ka naam kya hai?')}',
+        'shop' => '${_name.isEmpty ? '' : '${_name.split(' ').first} ${tr('ji')}, '}${tr('aapke business ka naam kya hai?')}',
         'type' => tr('Aap kya kaam karte hain?'),
         'size' => tr('Business mein kitne log kaam karte hain?'),
         'turnover' => tr('Saal ki bikri (turnover) lagbhag kitni hai?'),
@@ -130,6 +282,7 @@ class _SetupScreenState extends State<SetupScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) _scroll.animateTo(0, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
     });
+    _say(null);
   }
 
   void _next() => _go(_step + 1);
@@ -138,23 +291,25 @@ class _SetupScreenState extends State<SetupScreen> {
     final v = _text.text.trim();
     switch (_cur) {
       case 'name':
-        if (v.isEmpty) return setState(() => _error = tr('Apna naam likhiye.'));
+        if (v.isEmpty) return _fail(tr('Apna naam likhiye.'));
         _name = v;
       case 'shop':
-        if (v.isEmpty) return setState(() => _error = tr('Business ka naam likhiye.'));
+        if (v.isEmpty) return _fail(tr('Business ka naam likhiye.'));
         _shop = v;
       case 'gstin':
         final g = v.toUpperCase().replaceAll(' ', '');
-        if (!gstinValid(g)) return setState(() => _error = tr('GSTIN sahi nahi lag raha. 15 akshar check karein.'));
+        if (!gstinValid(g)) return _fail(tr('GSTIN sahi nahi lag raha. 15 akshar check karein.'));
         _gstin = g;
       case 'upi':
-        if (v.isNotEmpty && !RegExp(r'^[\w.\-]{2,}@[a-zA-Z]{2,}$').hasMatch(v)) return setState(() => _error = tr('UPI ID aisi dikhti hai: naam@okaxis'));
+        if (v.isNotEmpty && !RegExp(r'^[\w.\-]{2,}@[a-zA-Z]{2,}$').hasMatch(v)) return _fail(tr('UPI ID aisi dikhti hai: naam@okaxis'));
         _upi = v;
     }
     _next();
   }
 
   Future<void> _finish() async {
+    _turn++;
+    _quiet();
     final parts = _name.trim().split(RegExp(r'\s+'));
     await store.setProfile(
       first: parts.first, last: parts.length > 1 ? parts.sublist(1).join(' ') : '',
@@ -173,6 +328,13 @@ class _SetupScreenState extends State<SetupScreen> {
       appBar: AppBar(
         leading: _step > 0 ? IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => _go(_step - 1)) : (widget.editing ? null : const SizedBox.shrink()),
         title: Text(tr(widget.editing ? 'Business setup' : 'Munshi setup')),
+        actions: [
+          IconButton(
+            tooltip: tr(_speak ? 'Awaaz band karein' : 'Sawaal bolkar sunaye'),
+            icon: Icon(_speak ? Icons.volume_up : Icons.volume_off),
+            onPressed: _toggleSpeak,
+          ),
+        ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(4),
           child: LinearProgressIndicator(value: (_step + 1) / steps.length, backgroundColor: Colors.white24, color: Colors.white),
@@ -192,10 +354,31 @@ class _SetupScreenState extends State<SetupScreen> {
           ].reversed.toList()),
         ),
         if (_error != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(_error!, style: const TextStyle(color: red))),
-        SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 12), child: _input())),
+        SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(12, 4, 12, 12), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [_voiceBar(), _input()]))),
       ]),
     );
   }
+
+  /// What Munshi is hearing, and the mic. One tap starts a hands-free conversation.
+  Widget _voiceBar() => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Row(children: [
+          Expanded(
+            child: Text(
+              _listening ? (_heard.isEmpty ? tr('Sun raha hoon… boliye') : '“$_heard”') : tr('Mic dabaiye aur bolkar jawab dijiye'),
+              maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 13, color: _listening ? brand : Colors.black54, fontWeight: _listening ? FontWeight.w600 : FontWeight.w400),
+            ),
+          ),
+          const SizedBox(width: 8),
+          IconButton.filled(
+            tooltip: tr(_listening ? 'Bas' : 'Bolkar jawab do'),
+            onPressed: _tapMic,
+            icon: Icon(_listening ? Icons.stop_rounded : Icons.mic),
+            style: IconButton.styleFrom(backgroundColor: _listening ? red : brand, padding: const EdgeInsets.all(12)),
+          ),
+        ]),
+      );
 
   Widget _bubble(String text, {required bool me, bool faded = false, VoidCallback? onTap}) => Align(
         alignment: me ? Alignment.centerRight : Alignment.centerLeft,

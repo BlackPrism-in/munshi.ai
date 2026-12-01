@@ -343,3 +343,11 @@ a.small-btn { text-decoration: none; color: inherit; border: 1px solid var(--lin
 .su-opt:hover { border-color: var(--brand-2); }
 .su-oi { font-size: 1.2rem; }
 @media (max-width: 560px) { .su { height: 100dvh; max-height: none; border-radius: 0; max-width: none; } .profile { align-items: stretch; } }
+.su-voice { display: flex; align-items: center; gap: 10px; padding: 8px 12px 0; }
+.su-voice[hidden] { display: none; }
+.su-voice span { flex: 1; font-size: .84rem; color: var(--muted); }
+.su-voice span.on { color: var(--brand); font-weight: 600; }
+.su-mic { width: 44px; height: 44px; flex: none; border-radius: 50%; border: 0; background: var(--brand); color: #fff; font-size: 1.1rem; cursor: pointer; }
+.su-mic.on { background: var(--danger); animation: su-pulse 1.2s ease-in-out infinite; }
+@keyframes su-pulse { 50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--danger) 25%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .su-mic.on { animation: none; } }

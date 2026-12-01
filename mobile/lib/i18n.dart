@@ -9,11 +9,15 @@ Map<String, String> langNames = {'en': 'English', 'hi': 'हिन्दी', 'b
 Map<String, String> ttsCodes = {'en': 'en-IN', 'hi': 'hi-IN', 'bn': 'bn-IN', 'ne': 'ne-NP', 'mr': 'mr-IN'};
 String lang = 'hi';
 
+/// Words that answer the setup questions by voice (see setup_voice.dart); shared with the web app.
+Map<String, dynamic> voiceWords = {};
+
 Future<void> loadI18n() async {
   final j = jsonDecode(await rootBundle.loadString('assets/i18n.json')) as Map<String, dynamic>;
   _strings = Map<String, dynamic>.from(j['strings']);
   langNames = Map<String, String>.from(j['langs']);
   ttsCodes = Map<String, String>.from(j['tts']);
+  voiceWords = Map<String, dynamic>.from(j['voice'] ?? {});
 }
 
 /// [l] = another language than the app's, e.g. a customer's own language for their reminder.

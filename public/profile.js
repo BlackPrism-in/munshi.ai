@@ -67,7 +67,7 @@
   function question(s) {
     switch (s) {
       case "name": return tr("Namaste! Main Munshi hoon, aapka hisaab-kitaab sambhalunga. Aapka naam kya hai?");
-      case "shop": return `${a.name ? a.name.split(/\s+/)[0] + " ji, " : ""}${tr("aapke business ka naam kya hai?")}`;
+      case "shop": return `${a.name ? `${a.name.split(/\s+/)[0]} ${tr("ji")}, ` : ""}${tr("aapke business ka naam kya hai?")}`;
       case "type": return tr("Aap kya kaam karte hain?");
       case "size": return tr("Business mein kitne log kaam karte hain?");
       case "turnover": return tr("Saal ki bikri (turnover) lagbhag kitni hai?");
@@ -107,8 +107,118 @@
     error = "";
     if (cur() === "features" && !featsTouched && (!a.features.length || !editing)) a.features = defaultFeatures(a.type, a.size, a.gst === true);
     render();
+    say();
   }
   const next = () => go(step + 1);
+
+  // ---- voice: Munshi reads each question aloud; the mic answers it. After the first spoken answer it listens
+  // again after every question, so the whole setup can be done hands-free. ----
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let speakOn = true, handsFree = false, listening = false, heard = "", misses = 0, turn = 0, recog = null;
+  try { speakOn = localStorage.getItem("munshi.setupVoice") !== "0"; } catch { /* ignore */ }
+  const shown = () => !$("#profile").hidden;
+
+  /** Speak `text` (default: the question and its tip), then listen if the conversation is hands-free. */
+  function say(text) {
+    const my = ++turn;
+    hush();
+    const after = () => { if (my === turn && handsFree && shown()) listen(); };
+    if (!speakOn || !("speechSynthesis" in window)) return after();
+    const u = new SpeechSynthesisUtterance(text ?? [question(cur()), tip(cur())].filter(Boolean).join(" "));
+    const want = I18N.tts, voices = speechSynthesis.getVoices();
+    u.voice = voices.find((v) => v.lang === want) || voices.find((v) => v.lang.startsWith(want.slice(0, 2))) || voices.find((v) => v.lang === "hi-IN") || null;
+    u.lang = u.voice?.lang || want;
+    u.onend = after;
+    u.onerror = (e) => { if (e.error !== "interrupted" && e.error !== "canceled") after(); };
+    speechSynthesis.speak(u);
+  }
+  /** Stop talking and listening (a new question, a tap, or the sheet closing). */
+  function hush() {
+    try { speechSynthesis.cancel(); } catch { /* ignore */ }
+    const r = recog;
+    recog = null;
+    if (r) { r.onresult = r.onerror = r.onend = null; try { r.abort(); } catch { /* ignore */ } }
+    if (listening) { listening = false; drawVoice(); }
+  }
+  function listen() {
+    if (!SR || listening) return;
+    try { speechSynthesis.cancel(); } catch { /* ignore */ }
+    const my = turn, r = new SR();
+    recog = r;
+    r.lang = I18N.tts;
+    r.interimResults = true;
+    r.continuous = false;
+    heard = "";
+    r.onresult = (e) => {
+      if (my !== turn) return;
+      heard = [...e.results].map((x) => x[0].transcript).join(" ").trim();
+      drawVoice();
+      if (e.results[e.results.length - 1].isFinal) { const said = heard; hush(); onHeard(said); }
+    };
+    r.onerror = (e) => {
+      handsFree = false; // silence or no permission: wait for a tap
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") { error = tr("Mic ki permission chahiye."); $("#su-error").textContent = error; }
+    };
+    r.onend = () => { if (recog === r) recog = null; listening = false; drawVoice(); };
+    try { r.start(); listening = true; } catch { listening = false; }
+    drawVoice();
+  }
+  function drawVoice() {
+    const mic = $("#su-mic"), line = $("#su-heard"), spk = $("#su-speak");
+    if (!mic) return;
+    mic.classList.toggle("on", listening);
+    mic.textContent = listening ? "■" : "🎤";
+    mic.setAttribute("aria-label", tr(listening ? "Bas" : "Bolkar jawab do"));
+    line.textContent = listening ? (heard ? `“${heard}”` : tr("Sun raha hoon… boliye")) : tr("Mic dabaiye aur bolkar jawab dijiye");
+    line.classList.toggle("on", listening);
+    spk.textContent = speakOn ? "🔊" : "🔇";
+    spk.title = tr(speakOn ? "Awaaz band karein" : "Sawaal bolkar sunaye");
+    spk.setAttribute("aria-label", spk.title);
+  }
+  function tapMic() {
+    if (listening && recog) { try { recog.stop(); } catch { /* ignore */ } return; } // the final words still arrive
+    handsFree = true;
+    misses = 0;
+    listen();
+  }
+  function toggleSpeak() {
+    speakOn = !speakOn;
+    try { localStorage.setItem("munshi.setupVoice", speakOn ? "1" : "0"); } catch { /* ignore */ }
+    if (!speakOn) { try { speechSynthesis.cancel(); } catch { /* ignore */ } }
+    drawVoice();
+  }
+
+  /** A spoken reply to the current question. */
+  function onHeard(said) {
+    const s = cur(), h = MunshiSetupVoice.parse(s, said, I18N.voice);
+    if (!h.understood) return missed();
+    misses = 0;
+    if (s === "name" || s === "shop" || s === "gstin") { $("#su-input").value = h.text; return submitText(); }
+    if (s === "upi") { if (h.later) { a.upi = ""; return next(); } $("#su-input").value = h.text || ""; return submitText(); }
+    if (["type", "size", "turnover", "start"].includes(s)) {
+      if (h.pick == null || (s === "start" && !pick(START, h.pick))) return missed();
+      a[s] = h.pick;
+      return next();
+    }
+    if (s === "gst") { if (h.yes == null) return missed(); a.gst = h.yes; if (!h.yes) a.gstin = ""; return next(); }
+    if (s === "features") {
+      if (h.next) return next();
+      featsTouched = true;
+      a.features = [...new Set([...a.features, ...h.add])].filter((f) => f === "khata" || !h.remove.includes(f));
+      render();
+      return say(tr('Theek hai. Aur kuch badalna hai? Nahi to "aage" boliye.'));
+    }
+    if (h.yes === true) return finish();
+    missed();
+  }
+  function missed() {
+    misses++;
+    if (misses >= 3) handsFree = false; // stop asking again and again; taps still work
+    const msg = tr(misses >= 3 ? "Samajh nahi aaya. Neeche chuniye ya likhiye." : "Samajh nahi aaya. Dobara boliye ya neeche chuniye.");
+    error = msg;
+    $("#su-error").textContent = msg;
+    say(msg);
+  }
 
   function submitText() {
     const v = $("#su-input").value.trim();
@@ -124,6 +234,7 @@
     error = tr(msg);
     render();
     if (typed != null && $("#su-input")) $("#su-input").value = typed;
+    if (handsFree) say(error);
   }
 
   function bubble(text, me, faded, editStep) {
@@ -181,6 +292,8 @@
   }
 
   async function finish() {
+    turn++;
+    hush();
     const parts = (a.name || "").trim().split(/\s+/);
     const first = parts[0] || "", last = parts.slice(1).join(" ");
     Munshi.update((db) => {
@@ -226,6 +339,8 @@
     error = "";
     $("#profile").hidden = false;
     render();
+    drawVoice();
+    say();
   }
 
   function build() {
@@ -238,16 +353,20 @@
         <div class="su-head">
           <button type="button" class="icon-btn" id="su-back" aria-label="${esc(tr("Peeche"))}">←</button>
           <h2 id="su-title">Munshi setup</h2>
+          <button type="button" class="icon-btn" id="su-speak">🔊</button>
           <button type="button" class="icon-btn" id="su-close" aria-label="${esc(tr("Baad mein karunga"))}" title="${esc(tr("Baad mein karunga"))}">✕</button>
         </div>
         <div class="su-bar"><span id="su-progress"></span></div>
         <div class="su-chat" id="su-chat" aria-live="polite"></div>
         <p class="pf-error" id="su-error"></p>
+        <div class="su-voice" ${SR ? "" : "hidden"}><span id="su-heard" aria-live="polite"></span><button type="button" class="su-mic" id="su-mic">🎤</button></div>
         <div class="su-input" id="su-input-area"></div>
       </div>`;
     document.body.appendChild(el);
     $("#su-back").addEventListener("click", () => go(step - 1));
-    $("#su-close").addEventListener("click", () => { el.hidden = true; try { sessionStorage.setItem("munshi.profileLater", "1"); } catch { /* ignore */ } });
+    $("#su-speak").addEventListener("click", toggleSpeak);
+    $("#su-mic").addEventListener("click", tapMic);
+    $("#su-close").addEventListener("click", () => { turn++; hush(); el.hidden = true; try { sessionStorage.setItem("munshi.profileLater", "1"); } catch { /* ignore */ } });
     el.addEventListener("submit", (e) => { e.preventDefault(); submitText(); });
     el.addEventListener("keydown", (e) => {
       if ((e.key === "Enter" || e.key === " ") && e.target.dataset?.edit != null) { e.preventDefault(); go(+e.target.dataset.edit); }
@@ -283,7 +402,8 @@
     applyFeatures();
   }
 
-  window.MunshiProfile = { open, complete, gstinValid, STATES, banner, has, defaultFeatures };
+  // hear(): feeds recognised words in, as the microphone does (used by tests).
+  window.MunshiProfile = { open, complete, gstinValid, STATES, banner, has, defaultFeatures, hear: (said) => onHeard(said) };
   build();
   document.getElementById("profile-banner-btn")?.addEventListener("click", open);
   document.getElementById("btn-profile")?.addEventListener("click", open);
