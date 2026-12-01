@@ -128,7 +128,7 @@ class _SetupScreenState extends State<SetupScreen> {
       if (_cur == 'features' && !_featsTouched && (_feats.isEmpty || !widget.editing)) _feats = defaultFeatures(_type, _size, _gst == true);
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scroll.hasClients) _scroll.animateTo(_scroll.position.maxScrollExtent, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+      if (_scroll.hasClients) _scroll.animateTo(0, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
     });
   }
 
@@ -180,7 +180,8 @@ class _SetupScreenState extends State<SetupScreen> {
       ),
       body: Column(children: [
         Expanded(
-          child: ListView(controller: _scroll, padding: const EdgeInsets.fromLTRB(14, 16, 14, 8), children: [
+          // reverse: newest at the bottom and kept in view when the keyboard opens
+          child: ListView(controller: _scroll, reverse: true, padding: const EdgeInsets.fromLTRB(14, 16, 14, 8), children: [
             for (var i = 0; i < _step; i++) ...[
               _bubble(_question(steps[i]), me: false, faded: true),
               if (steps[i] != 'done') _bubble(_answer(steps[i]), me: true, onTap: () => _go(i)),
@@ -188,7 +189,7 @@ class _SetupScreenState extends State<SetupScreen> {
             _bubble(_question(_cur), me: false),
             if (_tip(_cur) != null) _note(_tip(_cur)!),
             if (_cur == 'done') _summary(),
-          ]),
+          ].reversed.toList()),
         ),
         if (_error != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(_error!, style: const TextStyle(color: red))),
         SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 12), child: _input())),
@@ -269,13 +270,33 @@ class _SetupScreenState extends State<SetupScreen> {
         ],
       );
 
-  Widget _card(String emoji, String title, String sub) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Text('$emoji  ${tr(title)}', style: const TextStyle(fontWeight: FontWeight.w700)),
-        Text(tr(sub), style: const TextStyle(fontSize: 12, color: Colors.black54)),
-      ]);
+  /// Two cards per row across the full width; one tap answers and moves on.
+  Widget _grid(List<(String, String, String, String)> items, String current, void Function(String) pick) => LayoutBuilder(
+        builder: (context, c) => Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final it in items)
+            SizedBox(
+              width: (c.maxWidth - 8) / 2,
+              child: Material(
+                color: it.$1 == current ? const Color(0xFFDCF3E4) : Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: it.$1 == current ? brand : Colors.black12)),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () { pick(it.$1); _next(); },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      Text('${it.$2}  ${tr(it.$3)}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 2),
+                      Text(tr(it.$4), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+        ]),
+      );
 
   Widget _input() {
-    final wide = MediaQuery.of(context).size.width;
     switch (_cur) {
       case 'name' || 'shop' || 'gstin' || 'upi':
         return Row(children: [
@@ -290,6 +311,7 @@ class _SetupScreenState extends State<SetupScreen> {
               decoration: InputDecoration(
                 hintText: switch (_cur) { 'name' => tr('Jaise: Rakesh Sharma'), 'shop' => tr('Sharma Kirana Store'), 'gstin' => '23ABCDE1234F1Z5', _ => 'sharmastore@okaxis' },
                 counterText: '',
+                hintStyle: const TextStyle(color: Colors.black38, fontStyle: FontStyle.italic),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
               ),
@@ -300,9 +322,9 @@ class _SetupScreenState extends State<SetupScreen> {
           IconButton.filled(onPressed: _submitText, icon: const Icon(Icons.send), style: IconButton.styleFrom(backgroundColor: brand, padding: const EdgeInsets.all(14))),
         ]);
       case 'type':
-        return _choices(businessTypes, (b) => b.$1, (b, _) => SizedBox(width: wide / 2 - 44, child: _card(b.$2, b.$3, b.$4)), _type, (v) => _type = v);
+        return _grid(businessTypes, _type, (v) => _type = v);
       case 'size':
-        return _choices(businessSizes, (b) => b.$1, (b, _) => SizedBox(width: wide / 2 - 44, child: _card(b.$2, b.$3, b.$4)), _size, (v) => _size = v);
+        return _grid(businessSizes, _size, (v) => _size = v);
       case 'turnover':
         return _choices([...turnoverBands, ('', 'Pata nahi')], (b) => b.$1, (b, _) => Text(tr(b.$2)), _turnover, (v) => _turnover = v);
       case 'gst':

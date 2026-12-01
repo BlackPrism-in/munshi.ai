@@ -56,17 +56,19 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     // Tabs follow the setup answers: a one-person khata shop doesn't need Bills or Cashbook in the way.
-    final tabs = [
-      (DashboardTab(key: ValueKey(0)), NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: tr('Khata'))),
-      if (store.has('bills')) (BillsTab(key: ValueKey(1)), NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: tr('Bills'))),
-      if (store.has('cash')) (CashbookTab(key: ValueKey(2)), NavigationDestination(icon: Icon(Icons.account_balance_wallet_outlined), selectedIcon: Icon(Icons.account_balance_wallet), label: tr('Cashbook'))),
-      (ReportsTab(key: ValueKey(3)), NavigationDestination(icon: Icon(Icons.bar_chart_outlined), selectedIcon: Icon(Icons.bar_chart), label: tr('Reports'))),
-      (MoreTab(key: ValueKey(4)), NavigationDestination(icon: Icon(Icons.more_horiz), label: tr('More'))),
-    ];
-    final tab = _tab.clamp(0, tabs.length - 1);
     return ListenableBuilder(
       listenable: store,
-      builder: (context, _) => Scaffold(
+      builder: (context, _) {
+        final tabs = [
+          (DashboardTab(key: ValueKey(0)), NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: tr('Khata'))),
+          if (store.has('bills')) (BillsTab(key: ValueKey(1)), NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: tr('Bills'))),
+          if (store.has('cash')) (CashbookTab(key: ValueKey(2)), NavigationDestination(icon: Icon(Icons.account_balance_wallet_outlined), selectedIcon: Icon(Icons.account_balance_wallet), label: tr('Cashbook'))),
+          (ReportsTab(key: ValueKey(3)), NavigationDestination(icon: Icon(Icons.bar_chart_outlined), selectedIcon: Icon(Icons.bar_chart), label: tr('Reports'))),
+          (MoreTab(key: ValueKey(4)), NavigationDestination(icon: Icon(Icons.more_horiz), label: tr('More'))),
+        ];
+        // _tab is the tab's id (its ValueKey), so turning Bills/Cashbook on or off keeps you on the same screen
+        final tab = tabs.indexWhere((t) => (t.$1.key as ValueKey<int>).value == _tab).clamp(0, tabs.length - 1);
+        return Scaffold(
         appBar: AppBar(
           title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(store.shopName, style: TextStyle(fontWeight: FontWeight.w700)),
@@ -76,10 +78,11 @@ class _HomeScreenState extends State<HomeScreen> {
         body: tabs[tab].$1,
         bottomNavigationBar: NavigationBar(
           selectedIndex: tab,
-          onDestinationSelected: (i) => setState(() => _tab = i),
+          onDestinationSelected: (i) => setState(() => _tab = (tabs[i].$1.key as ValueKey<int>).value),
           destinations: [for (final t in tabs) t.$2],
         ),
-      ),
+      );
+      },
     );
   }
 }
