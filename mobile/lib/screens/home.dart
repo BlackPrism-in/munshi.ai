@@ -36,7 +36,34 @@ class _HomeScreenState extends State<HomeScreen> {
   int _tab = 0;
 
   @override
+  void initState() {
+    super.initState();
+    // Run the "how do you want to start?" choice from setup once.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final s = pendingStart;
+      pendingStart = '';
+      if (!mounted) return;
+      switch (s) {
+        case 'photo': await photoEntry(context, khataPage: true);
+        case 'contacts':
+          final n = await addFromContacts(context);
+          if (mounted && n > 0) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$n ${tr('grahak jode gaye')}')));
+        case 'csv': await importCsvFile(context);
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    // Tabs follow the setup answers: a one-person khata shop doesn't need Bills or Cashbook in the way.
+    final tabs = [
+      (DashboardTab(key: ValueKey(0)), NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: tr('Khata'))),
+      if (store.has('bills')) (BillsTab(key: ValueKey(1)), NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: tr('Bills'))),
+      if (store.has('cash')) (CashbookTab(key: ValueKey(2)), NavigationDestination(icon: Icon(Icons.account_balance_wallet_outlined), selectedIcon: Icon(Icons.account_balance_wallet), label: tr('Cashbook'))),
+      (ReportsTab(key: ValueKey(3)), NavigationDestination(icon: Icon(Icons.bar_chart_outlined), selectedIcon: Icon(Icons.bar_chart), label: tr('Reports'))),
+      (MoreTab(key: ValueKey(4)), NavigationDestination(icon: Icon(Icons.more_horiz), label: tr('More'))),
+    ];
+    final tab = _tab.clamp(0, tabs.length - 1);
     return ListenableBuilder(
       listenable: store,
       builder: (context, _) => Scaffold(
@@ -46,17 +73,11 @@ class _HomeScreenState extends State<HomeScreen> {
             Text(tr('Aapki awaaz, aapka hisaab'), style: TextStyle(fontSize: 12, color: Colors.white70)),
           ]),
         ),
-        body: [DashboardTab(key: ValueKey(0)), BillsTab(key: ValueKey(1)), CashbookTab(key: ValueKey(2)), ReportsTab(key: ValueKey(3)), MoreTab(key: ValueKey(4))][_tab],
+        body: tabs[tab].$1,
         bottomNavigationBar: NavigationBar(
-          selectedIndex: _tab,
+          selectedIndex: tab,
           onDestinationSelected: (i) => setState(() => _tab = i),
-          destinations: [
-            NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: tr('Khata')),
-            NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: tr('Bills')),
-            NavigationDestination(icon: Icon(Icons.account_balance_wallet_outlined), selectedIcon: Icon(Icons.account_balance_wallet), label: tr('Cashbook')),
-            NavigationDestination(icon: Icon(Icons.bar_chart_outlined), selectedIcon: Icon(Icons.bar_chart), label: tr('Reports')),
-            NavigationDestination(icon: Icon(Icons.more_horiz), label: tr('More')),
-          ],
+          destinations: [for (final t in tabs) t.$2],
         ),
       ),
     );
@@ -414,14 +435,17 @@ class MoreTab extends StatelessWidget {
     if (ok == true) { store.upi = c.text.trim(); await store.save(); }
   }
 
-  Future<void> _import(BuildContext context) async {
-    final files = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['csv']);
-    if (files.isEmpty || files.first.path == null) return;
-    final text = (await File(files.first.path!).readAsString()).replaceFirst('\ufeff', '');
-    final res = store.importParties(parseCsv(text));
-    await store.save();
-    if (context.mounted) _snack(context, '${res.$1} jode gaye${res.$2 > 0 ? ', ${res.$2} chhode' : ''}');
-  }
+  Future<void> _import(BuildContext context) => importCsvFile(context);
+}
+
+/// Pick a CSV (Excel → Save As CSV) and add its customers with their balances.
+Future<void> importCsvFile(BuildContext context) async {
+  final files = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['csv']);
+  if (files.isEmpty || files.first.path == null) return;
+  final text = (await File(files.first.path!).readAsString()).replaceFirst('\ufeff', '');
+  final res = store.importParties(parseCsv(text));
+  await store.save();
+  if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${res.$1} jode gaye${res.$2 > 0 ? ', ${res.$2} chhode' : ''}')));
 }
 
 

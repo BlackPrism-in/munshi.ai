@@ -2288,6 +2288,377 @@
       "bn": "GST ₹",
       "ne": "GST ₹",
       "mr": "GST ₹"
+    },
+    "Namaste! Main Munshi hoon, aapka hisaab-kitaab sambhalunga. Aapka naam kya hai?": {
+      "en": "Hello! I'm Munshi, I'll keep your accounts. What's your name?",
+      "hi": "नमस्ते! मैं मुंशी हूँ, आपका हिसाब-किताब संभालूँगा। आपका नाम क्या है?",
+      "bn": "নমস্কার! আমি মুন্সি, আপনার হিসাব রাখব। আপনার নাম কী?",
+      "ne": "नमस्ते! म मुन्सी हुँ, तपाईंको हिसाबकिताब राख्छु। तपाईंको नाम के हो?",
+      "mr": "नमस्कार! मी मुन्शी, तुमचा हिशोब सांभाळीन. तुमचे नाव काय?"
+    },
+    "aapke business ka naam kya hai?": {
+      "en": "what's your business called?",
+      "hi": "आपके बिज़नेस का नाम क्या है?",
+      "bn": "আপনার ব্যবসার নাম কী?",
+      "ne": "तपाईंको व्यवसायको नाम के हो?",
+      "mr": "तुमच्या व्यवसायाचे नाव काय?"
+    },
+    "Aap kya kaam karte hain?": {
+      "en": "What do you do?",
+      "hi": "आप क्या काम करते हैं?",
+      "bn": "আপনি কী কাজ করেন?",
+      "ne": "तपाईं के काम गर्नुहुन्छ?",
+      "mr": "तुम्ही काय काम करता?"
+    },
+    "Business mein kitne log kaam karte hain?": {
+      "en": "How many people work in the business?",
+      "hi": "बिज़नेस में कितने लोग काम करते हैं?",
+      "bn": "ব্যবসায় কতজন কাজ করেন?",
+      "ne": "व्यवसायमा कति जना काम गर्छन्?",
+      "mr": "व्यवसायात किती लोक काम करतात?"
+    },
+    "Saal ki bikri (turnover) lagbhag kitni hai?": {
+      "en": "Roughly what are your yearly sales (turnover)?",
+      "hi": "साल की बिक्री (टर्नओवर) लगभग कितनी है?",
+      "bn": "বছরের বিক্রি (টার্নওভার) আনুমানিক কত?",
+      "ne": "वार्षिक बिक्री (टर्नओभर) लगभग कति हो?",
+      "mr": "वर्षाची विक्री (टर्नओव्हर) अंदाजे किती?"
+    },
+    "Apna 15 akshar ka GSTIN likhiye. State main khud samajh lunga.": {
+      "en": "Type your 15-character GSTIN. I'll work out the state.",
+      "hi": "अपना 15 अक्षर का GSTIN लिखिए। राज्य मैं खुद समझ लूँगा।",
+      "bn": "আপনার ১৫ অক্ষরের GSTIN লিখুন। রাজ্য আমি নিজেই বুঝে নেব।",
+      "ne": "आफ्नो १५ अक्षरको GSTIN लेख्नुहोस्। राज्य म आफैं बुझ्छु।",
+      "mr": "तुमचा १५ अक्षरी GSTIN लिहा. राज्य मी स्वतः ओळखेन."
+    },
+    "Munshi se kya-kya kaam lena hai? Jitne chahein chuniye.": {
+      "en": "What should Munshi do for you? Pick as many as you like.",
+      "hi": "मुंशी से क्या-क्या काम लेना है? जितने चाहें चुनिए।",
+      "bn": "মুন্সিকে দিয়ে কী কী কাজ করাবেন? যত খুশি বেছে নিন।",
+      "ne": "मुन्सीबाट के-के काम लिने? जति चाहिन्छ छान्नुहोस्।",
+      "mr": "मुन्शीकडून कोणती कामे हवी? हवी तितकी निवडा."
+    },
+    "Payment ke liye UPI ID? Reminder aur bill par pay-link lagega.": {
+      "en": "Your UPI ID for payments? It goes on reminders and bills as a pay link.",
+      "hi": "पेमेंट के लिए UPI ID? रिमाइंडर और बिल पर पे-लिंक लगेगा।",
+      "bn": "পেমেন্টের জন্য UPI ID? রিমাইন্ডার ও বিলে পে-লিঙ্ক যাবে।",
+      "ne": "भुक्तानीका लागि UPI ID? रिमाइन्डर र बिलमा पे-लिङ्क जान्छ।",
+      "mr": "पेमेंटसाठी UPI ID? रिमाइंडर आणि बिलावर पे-लिंक येईल."
+    },
+    "Aakhri sawaal: shuruaat kaise karein?": {
+      "en": "Last question: how do you want to start?",
+      "hi": "आखिरी सवाल: शुरुआत कैसे करें?",
+      "bn": "শেষ প্রশ্ন: কীভাবে শুরু করবেন?",
+      "ne": "अन्तिम प्रश्न: कसरी सुरु गर्ने?",
+      "mr": "शेवटचा प्रश्न: सुरुवात कशी करायची?"
+    },
+    "Ho gaya! Aapka Munshi taiyaar hai.": {
+      "en": "Done! Your Munshi is ready.",
+      "hi": "हो गया! आपका मुंशी तैयार है।",
+      "bn": "হয়ে গেছে! আপনার মুন্সি তৈরি।",
+      "ne": "भयो! तपाईंको मुन्सी तयार छ।",
+      "mr": "झाले! तुमचा मुन्शी तयार आहे."
+    },
+    "40 lakh se kam bikri par saaman bechne walon ke liye GST zaroori nahi (services: 20 lakh).": {
+      "en": "Below ₹40 lakh in sales, GST isn't required for goods sellers (services: ₹20 lakh).",
+      "hi": "40 लाख से कम बिक्री पर सामान बेचने वालों के लिए GST ज़रूरी नहीं (सर्विस: 20 लाख)।",
+      "bn": "৪০ লাখের কম বিক্রিতে পণ্য বিক্রেতাদের GST লাগে না (পরিষেবা: ২০ লাখ)।",
+      "ne": "४० लाखभन्दा कम बिक्रीमा सामान बेच्नेलाई GST अनिवार्य छैन (सेवा: २० लाख)।",
+      "mr": "४० लाखांपेक्षा कमी विक्रीवर वस्तू विक्रेत्यांना GST आवश्यक नाही (सेवा: २० लाख)."
+    },
+    "5 crore se upar e-invoice (IRN) zaroori hai. Munshi bill banata hai; IRN ke liye apne CA se baat karein.": {
+      "en": "Above ₹5 crore, e-invoicing (IRN) is required. Munshi makes the bill; talk to your CA about IRN.",
+      "hi": "5 करोड़ से ऊपर ई-इनवॉइस (IRN) ज़रूरी है। मुंशी बिल बनाता है; IRN के लिए अपने CA से बात करें।",
+      "bn": "৫ কোটির বেশি হলে ই-ইনভয়েস (IRN) লাগে। মুন্সি বিল বানায়; IRN-এর জন্য আপনার CA-র সঙ্গে কথা বলুন।",
+      "ne": "५ करोडभन्दा माथि ई-इनभ्वाइस (IRN) अनिवार्य छ। मुन्सी बिल बनाउँछ; IRN का लागि आफ्नो CA सँग कुरा गर्नुहोस्।",
+      "mr": "५ कोटींवर ई-इनव्हॉइस (IRN) आवश्यक आहे. मुन्शी बिल बनवतो; IRN साठी तुमच्या CA शी बोला."
+    },
+    "Baad mein More → Business setup se badal sakte hain.": {
+      "en": "You can change this later in More → Business setup.",
+      "hi": "बाद में More → Business setup से बदल सकते हैं।",
+      "bn": "পরে More → Business setup থেকে বদলাতে পারবেন।",
+      "ne": "पछि More → Business setup बाट बदल्न सकिन्छ।",
+      "mr": "नंतर More → Business setup मधून बदलू शकता."
+    },
+    "Pata nahi": {
+      "en": "Not sure",
+      "hi": "पता नहीं",
+      "bn": "জানি না",
+      "ne": "थाहा छैन",
+      "mr": "माहीत नाही"
+    },
+    "Apna naam likhiye.": {
+      "en": "Please type your name.",
+      "hi": "अपना नाम लिखिए।",
+      "bn": "আপনার নাম লিখুন।",
+      "ne": "आफ्नो नाम लेख्नुहोस्।",
+      "mr": "तुमचे नाव लिहा."
+    },
+    "UPI ID aisi dikhti hai: naam@okaxis": {
+      "en": "A UPI ID looks like: name@okaxis",
+      "hi": "UPI ID ऐसी दिखती है: naam@okaxis",
+      "bn": "UPI ID দেখতে এমন: naam@okaxis",
+      "ne": "UPI ID यस्तो देखिन्छ: naam@okaxis",
+      "mr": "UPI ID अशी दिसते: naam@okaxis"
+    },
+    "Business setup": {
+      "en": "Business setup",
+      "hi": "बिज़नेस सेटअप",
+      "bn": "ব্যবসার সেটআপ",
+      "ne": "व्यवसाय सेटअप",
+      "mr": "व्यवसाय सेटअप"
+    },
+    "Munshi setup": {
+      "en": "Set up Munshi",
+      "hi": "मुंशी सेटअप",
+      "bn": "মুন্সি সেটআপ",
+      "ne": "मुन्सी सेटअप",
+      "mr": "मुन्शी सेटअप"
+    },
+    "Sirf main": {
+      "en": "Just me",
+      "hi": "सिर्फ़ मैं",
+      "bn": "শুধু আমি",
+      "ne": "म मात्र",
+      "mr": "फक्त मी"
+    },
+    "Akela chalata hoon": {
+      "en": "I run it alone",
+      "hi": "अकेला चलाता हूँ",
+      "bn": "একাই চালাই",
+      "ne": "एक्लै चलाउँछु",
+      "mr": "एकटा चालवतो"
+    },
+    "2–10 log": {
+      "en": "2–10 people",
+      "hi": "2–10 लोग",
+      "bn": "২–১০ জন",
+      "ne": "२–१० जना",
+      "mr": "२–१० लोक"
+    },
+    "Chhoti dukaan ya team": {
+      "en": "Small shop or team",
+      "hi": "छोटी दुकान या टीम",
+      "bn": "ছোট দোকান বা দল",
+      "ne": "सानो पसल वा टोली",
+      "mr": "छोटे दुकान किंवा टीम"
+    },
+    "11–50 log": {
+      "en": "11–50 people",
+      "hi": "11–50 लोग",
+      "bn": "১১–৫০ জন",
+      "ne": "११–५० जना",
+      "mr": "११–५० लोक"
+    },
+    "Kai counter, godown ya salesman": {
+      "en": "Several counters, a godown or salesmen",
+      "hi": "कई काउंटर, गोदाम या सेल्समैन",
+      "bn": "কয়েকটি কাউন্টার, গুদাম বা সেলসম্যান",
+      "ne": "धेरै काउन्टर, गोदाम वा सेल्सम्यान",
+      "mr": "अनेक काउंटर, गोदाम किंवा सेल्समन"
+    },
+    "50+ log / kai branch": {
+      "en": "50+ people / branches",
+      "hi": "50+ लोग / कई ब्रांच",
+      "bn": "৫০+ জন / একাধিক শাখা",
+      "ne": "५०+ जना / धेरै शाखा",
+      "mr": "५०+ लोक / अनेक शाखा"
+    },
+    "Distributor, chain ya factory": {
+      "en": "Distributor, chain or factory",
+      "hi": "डिस्ट्रीब्यूटर, चेन या फ़ैक्ट्री",
+      "bn": "ডিস্ট্রিবিউটর, চেইন বা কারখানা",
+      "ne": "वितरक, चेन वा कारखाना",
+      "mr": "वितरक, चेन किंवा कारखाना"
+    },
+    "₹40 lakh se kam": {
+      "en": "Under ₹40 lakh",
+      "hi": "₹40 लाख से कम",
+      "bn": "₹৪০ লাখের কম",
+      "ne": "₹४० लाखभन्दा कम",
+      "mr": "₹४० लाखांपेक्षा कमी"
+    },
+    "₹40 lakh – 1.5 crore": {
+      "en": "₹40 lakh – 1.5 crore",
+      "hi": "₹40 लाख – 1.5 करोड़",
+      "bn": "₹৪০ লাখ – ১.৫ কোটি",
+      "ne": "₹४० लाख – १.५ करोड",
+      "mr": "₹४० लाख – १.५ कोटी"
+    },
+    "₹1.5 – 5 crore": {
+      "en": "₹1.5 – 5 crore",
+      "hi": "₹1.5 – 5 करोड़",
+      "bn": "₹১.৫ – ৫ কোটি",
+      "ne": "₹१.५ – ५ करोड",
+      "mr": "₹१.५ – ५ कोटी"
+    },
+    "₹5 crore se zyada": {
+      "en": "Over ₹5 crore",
+      "hi": "₹5 करोड़ से ज़्यादा",
+      "bn": "₹৫ কোটির বেশি",
+      "ne": "₹५ करोडभन्दा बढी",
+      "mr": "₹५ कोटींपेक्षा जास्त"
+    },
+    "Udhaar khata": {
+      "en": "Credit ledger",
+      "hi": "उधार खाता",
+      "bn": "বাকির খাতা",
+      "ne": "उधारो खाता",
+      "mr": "उधार खाते"
+    },
+    "GST bill banana": {
+      "en": "GST billing",
+      "hi": "GST बिल बनाना",
+      "bn": "GST বিল তৈরি",
+      "ne": "GST बिल बनाउने",
+      "mr": "GST बिल बनवणे"
+    },
+    "Stock / maal": {
+      "en": "Stock / items",
+      "hi": "स्टॉक / माल",
+      "bn": "স্টক / মাল",
+      "ne": "स्टक / सामान",
+      "mr": "स्टॉक / माल"
+    },
+    "Cashbook / kharcha": {
+      "en": "Cashbook / expenses",
+      "hi": "कैशबुक / खर्चा",
+      "bn": "ক্যাশবুক / খরচ",
+      "ne": "क्यासबुक / खर्च",
+      "mr": "कॅशबुक / खर्च"
+    },
+    "Orders aur credit limit": {
+      "en": "Orders and credit limits",
+      "hi": "ऑर्डर और क्रेडिट लिमिट",
+      "bn": "অর্ডার ও ক্রেডিট লিমিট",
+      "ne": "अर्डर र क्रेडिट सीमा",
+      "mr": "ऑर्डर आणि क्रेडिट मर्यादा"
+    },
+    "Purane khate ki photo se": {
+      "en": "From a photo of the old ledger",
+      "hi": "पुराने खाते की फ़ोटो से",
+      "bn": "পুরনো খাতার ছবি থেকে",
+      "ne": "पुरानो खाताको फोटोबाट",
+      "mr": "जुन्या खात्याच्या फोटोवरून"
+    },
+    "Munshi saare baaki khud padh lega": {
+      "en": "Munshi reads all the balances itself",
+      "hi": "मुंशी सारे बाकी खुद पढ़ लेगा",
+      "bn": "মুন্সি নিজেই সব বাকি পড়ে নেবে",
+      "ne": "मुन्सी सबै बाँकी आफैं पढ्छ",
+      "mr": "मुन्शी सगळी बाकी स्वतः वाचेल"
+    },
+    "Phone contacts se grahak": {
+      "en": "Customers from phone contacts",
+      "hi": "फ़ोन कॉन्टैक्ट से ग्राहक",
+      "bn": "ফোনের কন্টাক্ট থেকে গ্রাহক",
+      "ne": "फोन सम्पर्कबाट ग्राहक",
+      "mr": "फोन संपर्कातून ग्राहक"
+    },
+    "Ek-ek karke chuniye": {
+      "en": "Pick them one by one",
+      "hi": "एक-एक करके चुनिए",
+      "bn": "একে একে বেছে নিন",
+      "ne": "एक-एक गरेर छान्नुहोस्",
+      "mr": "एकेक करून निवडा"
+    },
+    "Excel / CSV se": {
+      "en": "From Excel / CSV",
+      "hi": "Excel / CSV से",
+      "bn": "Excel / CSV থেকে",
+      "ne": "Excel / CSV बाट",
+      "mr": "Excel / CSV मधून"
+    },
+    "Demo dukaan dekho": {
+      "en": "Try a demo shop",
+      "hi": "डेमो दुकान देखो",
+      "bn": "ডেমো দোকান দেখুন",
+      "ne": "डेमो पसल हेर्नुहोस्",
+      "mr": "डेमो दुकान पाहा"
+    },
+    "Sample data ke saath ghoom kar dekhiye": {
+      "en": "Look around with sample data",
+      "hi": "सैंपल डेटा के साथ घूम कर देखिए",
+      "bn": "নমুনা ডেটা নিয়ে ঘুরে দেখুন",
+      "ne": "नमुना डेटासँग घुमेर हेर्नुहोस्",
+      "mr": "नमुना डेटासह फिरून पाहा"
+    },
+    "Khali shuru karo": {
+      "en": "Start empty",
+      "hi": "खाली शुरू करो",
+      "bn": "খালি থেকে শুরু করুন",
+      "ne": "खाली सुरु गर्नुहोस्",
+      "mr": "रिकामे सुरू करा"
+    },
+    "Pehli entry bolkar karein": {
+      "en": "Speak your first entry",
+      "hi": "पहली एंट्री बोलकर करें",
+      "bn": "প্রথম এন্ট্রি বলে করুন",
+      "ne": "पहिलो इन्ट्री बोलेर गर्नुहोस्",
+      "mr": "पहिली नोंद बोलून करा"
+    },
+    "Jaise: Rakesh Sharma": {
+      "en": "e.g. Rakesh Sharma",
+      "hi": "जैसे: राकेश शर्मा",
+      "bn": "যেমন: Rakesh Sharma",
+      "ne": "जस्तै: Rakesh Sharma",
+      "mr": "उदा.: राकेश शर्मा"
+    },
+    "Baad mein": {
+      "en": "Later",
+      "hi": "बाद में",
+      "bn": "পরে",
+      "ne": "पछि",
+      "mr": "नंतर"
+    },
+    "Haan, GST hai": {
+      "en": "Yes, GST registered",
+      "hi": "हाँ, GST है",
+      "bn": "হ্যাঁ, GST আছে",
+      "ne": "हो, GST छ",
+      "mr": "होय, GST आहे"
+    },
+    "Save karein": {
+      "en": "Save",
+      "hi": "सेव करें",
+      "bn": "সেভ করুন",
+      "ne": "सेभ गर्नुहोस्",
+      "mr": "सेव्ह करा"
+    },
+    "Munshi shuru karein": {
+      "en": "Start Munshi",
+      "hi": "मुंशी शुरू करें",
+      "bn": "মুন্সি শুরু করুন",
+      "ne": "मुन्सी सुरु गर्नुहोस्",
+      "mr": "मुन्शी सुरू करा"
+    },
+    "grahak jode gaye": {
+      "en": "customers added",
+      "hi": "ग्राहक जोड़े गए",
+      "bn": "গ্রাহক যোগ হল",
+      "ne": "ग्राहक थपिए",
+      "mr": "ग्राहक जोडले"
+    },
+    "Aur grahak jodein?": {
+      "en": "Add another customer?",
+      "hi": "और ग्राहक जोड़ें?",
+      "bn": "আরও গ্রাহক যোগ করবেন?",
+      "ne": "अरू ग्राहक थप्ने?",
+      "mr": "आणखी ग्राहक जोडायचे?"
+    },
+    "Bas": {
+      "en": "Done",
+      "hi": "बस",
+      "bn": "ব্যস",
+      "ne": "पुग्यो",
+      "mr": "बस"
+    },
+    "Aur jodo": {
+      "en": "Add more",
+      "hi": "और जोड़ो",
+      "bn": "আরও যোগ করুন",
+      "ne": "अरू थप्नुहोस्",
+      "mr": "आणखी जोडा"
     }
   }
 }

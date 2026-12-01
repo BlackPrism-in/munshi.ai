@@ -1,0 +1,376 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_native_contact_picker/flutter_native_contact_picker.dart';
+
+import '../i18n.dart';
+import '../main.dart';
+import '../store.dart';
+
+/// Business setup as a short conversation: Munshi asks one question at a time, mostly answered with one tap.
+/// Works for a one-person kirana up to a distributor with branches: the answers decide which tabs and tools are on.
+class SetupScreen extends StatefulWidget {
+  const SetupScreen({super.key, this.editing = false});
+  final bool editing;
+  @override
+  State<SetupScreen> createState() => _SetupScreenState();
+}
+
+/// What to do right after setup (picked in the last question); HomeScreen runs it once.
+String pendingStart = '';
+
+const businessSizes = [
+  ('micro', '🧍', 'Sirf main', 'Akela chalata hoon'),
+  ('small', '👥', '2–10 log', 'Chhoti dukaan ya team'),
+  ('medium', '🏬', '11–50 log', 'Kai counter, godown ya salesman'),
+  ('large', '🏢', '50+ log / kai branch', 'Distributor, chain ya factory'),
+];
+const turnoverBands = [
+  ('lt40l', '₹40 lakh se kam'),
+  ('40l-1.5cr', '₹40 lakh – 1.5 crore'),
+  ('1.5-5cr', '₹1.5 – 5 crore'),
+  ('gt5cr', '₹5 crore se zyada'),
+];
+const featureList = [
+  ('khata', Icons.menu_book, 'Udhaar khata'),
+  ('bills', Icons.receipt_long, 'GST bill banana'),
+  ('stock', Icons.inventory_2_outlined, 'Stock / maal'),
+  ('cash', Icons.account_balance_wallet_outlined, 'Cashbook / kharcha'),
+  ('orders', Icons.local_shipping_outlined, 'Orders aur credit limit'),
+];
+const startOptions = [
+  ('photo', Icons.photo_camera_outlined, 'Purane khate ki photo se', 'Munshi saare baaki khud padh lega'),
+  ('contacts', Icons.contacts_outlined, 'Phone contacts se grahak', 'Ek-ek karke chuniye'),
+  ('csv', Icons.upload_file, 'Excel / CSV se', 'Name, Phone, Balance'),
+  ('demo', Icons.dataset_outlined, 'Demo dukaan dekho', 'Sample data ke saath ghoom kar dekhiye'),
+  ('empty', Icons.play_arrow_rounded, 'Khali shuru karo', 'Pehli entry bolkar karein'),
+];
+
+/// Sensible defaults from the business type and size; the shopkeeper can change them.
+Set<String> defaultFeatures(String type, String size, bool gst) => {
+      'khata',
+      if (gst || size != 'micro' || type == 'wholesaler' || type == 'distributor' || type == 'manufacturer') 'bills',
+      if (type != 'services') 'stock',
+      if (size != 'micro') 'cash',
+      if (type == 'distributor' || type == 'wholesaler' || size == 'large' || size == 'medium') 'orders',
+    };
+
+class _SetupScreenState extends State<SetupScreen> {
+  final _text = TextEditingController();
+  final _scroll = ScrollController();
+  late String _name = [store.firstName, store.lastName].where((x) => x.isNotEmpty).join(' ');
+  late String _shop = store.shopName;
+  late String _type = store.businessType;
+  late String _size = store.businessSize;
+  late String _turnover = store.turnover;
+  late bool? _gst = store.shopName.isEmpty ? null : store.gstRegistered;
+  late String _gstin = store.gstin;
+  late Set<String> _feats = {...store.features};
+  bool _featsTouched = false;
+  late String _upi = store.upi;
+  String _start = '';
+  int _step = 0;
+  String? _error;
+
+  List<String> get _steps => [
+        'name', 'shop', 'type', 'size', 'turnover', 'gst',
+        if (_gst == true) 'gstin',
+        'features', 'upi',
+        if (!widget.editing) 'start',
+        'done',
+      ];
+  String get _cur => _steps[_step];
+
+  @override
+  void initState() {
+    super.initState();
+    _text.text = _name;
+  }
+
+  String _question(String s) => switch (s) {
+        'name' => tr('Namaste! Main Munshi hoon, aapka hisaab-kitaab sambhalunga. Aapka naam kya hai?'),
+        'shop' => '${_name.isEmpty ? '' : '${_name.split(' ').first} ji, '}${tr('aapke business ka naam kya hai?')}',
+        'type' => tr('Aap kya kaam karte hain?'),
+        'size' => tr('Business mein kitne log kaam karte hain?'),
+        'turnover' => tr('Saal ki bikri (turnover) lagbhag kitni hai?'),
+        'gst' => tr('Kya aapka business GST registered hai?'),
+        'gstin' => tr('Apna 15 akshar ka GSTIN likhiye. State main khud samajh lunga.'),
+        'features' => tr('Munshi se kya-kya kaam lena hai? Jitne chahein chuniye.'),
+        'upi' => tr('Payment ke liye UPI ID? Reminder aur bill par pay-link lagega.'),
+        'start' => tr('Aakhri sawaal: shuruaat kaise karein?'),
+        _ => tr('Ho gaya! Aapka Munshi taiyaar hai.'),
+      };
+
+  String? _tip(String s) => switch (s) {
+        'gst' when _turnover == 'lt40l' => tr('40 lakh se kam bikri par saaman bechne walon ke liye GST zaroori nahi (services: 20 lakh).'),
+        'gst' when _turnover == 'gt5cr' => tr('5 crore se upar e-invoice (IRN) zaroori hai. Munshi bill banata hai; IRN ke liye apne CA se baat karein.'),
+        'features' => tr('Baad mein More → Business setup se badal sakte hain.'),
+        _ => null,
+      };
+
+  String _answer(String s) => switch (s) {
+        'name' => _name,
+        'shop' => _shop,
+        'type' => () { final b = businessTypes.where((b) => b.$1 == _type); return b.isEmpty ? '' : '${b.first.$2} ${tr(b.first.$3)}'; }(),
+        'size' => () { final b = businessSizes.where((b) => b.$1 == _size); return b.isEmpty ? '' : '${b.first.$2} ${tr(b.first.$3)}'; }(),
+        'turnover' => () { final b = turnoverBands.where((b) => b.$1 == _turnover); return b.isEmpty ? tr('Pata nahi') : tr(b.first.$2); }(),
+        'gst' => _gst == null ? '' : tr(_gst! ? 'Haan' : 'Nahi'),
+        'gstin' => '$_gstin${gstStates[_gstin.length >= 2 ? _gstin.substring(0, 2) : ''] != null ? ' · ${gstStates[_gstin.substring(0, 2)]}' : ''}',
+        'features' => featureList.where((f) => _feats.contains(f.$1)).map((f) => tr(f.$3)).join(', '),
+        'upi' => _upi.isEmpty ? tr('Baad mein') : _upi,
+        'start' => () { final b = startOptions.where((b) => b.$1 == _start); return b.isEmpty ? '' : tr(b.first.$3); }(),
+        _ => '',
+      };
+
+  void _go(int step) {
+    setState(() {
+      _step = step.clamp(0, _steps.length - 1);
+      _error = null;
+      _text.text = switch (_cur) { 'name' => _name, 'shop' => _shop, 'gstin' => _gstin, 'upi' => _upi, _ => '' };
+      if (_cur == 'features' && !_featsTouched && (_feats.isEmpty || !widget.editing)) _feats = defaultFeatures(_type, _size, _gst == true);
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scroll.hasClients) _scroll.animateTo(_scroll.position.maxScrollExtent, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+    });
+  }
+
+  void _next() => _go(_step + 1);
+
+  void _submitText() {
+    final v = _text.text.trim();
+    switch (_cur) {
+      case 'name':
+        if (v.isEmpty) return setState(() => _error = tr('Apna naam likhiye.'));
+        _name = v;
+      case 'shop':
+        if (v.isEmpty) return setState(() => _error = tr('Business ka naam likhiye.'));
+        _shop = v;
+      case 'gstin':
+        final g = v.toUpperCase().replaceAll(' ', '');
+        if (!gstinValid(g)) return setState(() => _error = tr('GSTIN sahi nahi lag raha. 15 akshar check karein.'));
+        _gstin = g;
+      case 'upi':
+        if (v.isNotEmpty && !RegExp(r'^[\w.\-]{2,}@[a-zA-Z]{2,}$').hasMatch(v)) return setState(() => _error = tr('UPI ID aisi dikhti hai: naam@okaxis'));
+        _upi = v;
+    }
+    _next();
+  }
+
+  Future<void> _finish() async {
+    final parts = _name.trim().split(RegExp(r'\s+'));
+    await store.setProfile(
+      first: parts.first, last: parts.length > 1 ? parts.sublist(1).join(' ') : '',
+      type: _type.isEmpty ? 'others' : _type, gst: _gst == true, gstinValue: _gstin, name: _shop,
+      size: _size, turnoverBand: _turnover, feats: _feats.isEmpty ? {'khata'} : _feats, upiId: _upi,
+    );
+    pendingStart = _start;
+    if (_start == 'demo') store.loadSample();
+    if (widget.editing && mounted) Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final steps = _steps;
+    return Scaffold(
+      appBar: AppBar(
+        leading: _step > 0 ? IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => _go(_step - 1)) : (widget.editing ? null : const SizedBox.shrink()),
+        title: Text(tr(widget.editing ? 'Business setup' : 'Munshi setup')),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(4),
+          child: LinearProgressIndicator(value: (_step + 1) / steps.length, backgroundColor: Colors.white24, color: Colors.white),
+        ),
+      ),
+      body: Column(children: [
+        Expanded(
+          child: ListView(controller: _scroll, padding: const EdgeInsets.fromLTRB(14, 16, 14, 8), children: [
+            for (var i = 0; i < _step; i++) ...[
+              _bubble(_question(steps[i]), me: false, faded: true),
+              if (steps[i] != 'done') _bubble(_answer(steps[i]), me: true, onTap: () => _go(i)),
+            ],
+            _bubble(_question(_cur), me: false),
+            if (_tip(_cur) != null) _note(_tip(_cur)!),
+            if (_cur == 'done') _summary(),
+          ]),
+        ),
+        if (_error != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(_error!, style: const TextStyle(color: red))),
+        SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 12), child: _input())),
+      ]),
+    );
+  }
+
+  Widget _bubble(String text, {required bool me, bool faded = false, VoidCallback? onTap}) => Align(
+        alignment: me ? Alignment.centerRight : Alignment.centerLeft,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+            if (!me) ...[
+              CircleAvatar(radius: 14, backgroundColor: brand.withValues(alpha: faded ? .4 : 1), child: const Text('M', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800))),
+              const SizedBox(width: 6),
+            ],
+            Flexible(
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(16),
+                child: Container(
+                  constraints: const BoxConstraints(maxWidth: 300),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: me ? const Color(0xFFDCF3E4) : Colors.white,
+                    borderRadius: BorderRadius.only(
+                      topLeft: const Radius.circular(16), topRight: const Radius.circular(16),
+                      bottomLeft: Radius.circular(me ? 16 : 4), bottomRight: Radius.circular(me ? 4 : 16)),
+                    boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 3, offset: Offset(0, 1))],
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Flexible(child: Text(text, style: TextStyle(fontSize: 15.5, height: 1.35, color: faded && !me ? Colors.black54 : Colors.black87, fontWeight: me ? FontWeight.w600 : FontWeight.w500))),
+                    if (onTap != null) const Padding(padding: EdgeInsets.only(left: 6), child: Icon(Icons.edit, size: 14, color: Colors.black38)),
+                  ]),
+                ),
+              ),
+            ),
+          ]),
+        ),
+      );
+
+  Widget _note(String s) => Padding(
+        padding: const EdgeInsets.fromLTRB(36, 0, 24, 10),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Icon(Icons.info_outline, size: 16, color: Colors.black45),
+          const SizedBox(width: 6),
+          Expanded(child: Text(s, style: const TextStyle(fontSize: 13, color: Colors.black54))),
+        ]),
+      );
+
+  Widget _summary() => Card(
+        margin: const EdgeInsets.only(top: 4, left: 36),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(_shop, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: brand)),
+            Text([_answer('type'), _answer('size'), if (_gst == true) 'GST ${_answer('gstin')}'].where((x) => x.isNotEmpty).join(' · '), style: const TextStyle(color: Colors.black54)),
+            const SizedBox(height: 8),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final f in featureList.where((f) => _feats.contains(f.$1)))
+                Chip(avatar: Icon(f.$2, size: 16, color: brand), label: Text(tr(f.$3)), visualDensity: VisualDensity.compact),
+            ]),
+          ]),
+        ),
+      );
+
+  Widget _choices<T>(List<T> items, String Function(T) id, Widget Function(T, bool) label, String current, void Function(String) pick) => Wrap(
+        spacing: 8, runSpacing: 8,
+        children: [
+          for (final it in items)
+            ChoiceChip(
+              label: label(it, id(it) == current),
+              selected: id(it) == current,
+              showCheckmark: false,
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+              onSelected: (_) { pick(id(it)); _next(); },
+            ),
+        ],
+      );
+
+  Widget _card(String emoji, String title, String sub) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Text('$emoji  ${tr(title)}', style: const TextStyle(fontWeight: FontWeight.w700)),
+        Text(tr(sub), style: const TextStyle(fontSize: 12, color: Colors.black54)),
+      ]);
+
+  Widget _input() {
+    final wide = MediaQuery.of(context).size.width;
+    switch (_cur) {
+      case 'name' || 'shop' || 'gstin' || 'upi':
+        return Row(children: [
+          Expanded(
+            child: TextField(
+              controller: _text,
+              autofocus: true,
+              textCapitalization: _cur == 'gstin' ? TextCapitalization.characters : _cur == 'upi' ? TextCapitalization.none : TextCapitalization.words,
+              keyboardType: _cur == 'upi' ? TextInputType.emailAddress : TextInputType.text,
+              maxLength: _cur == 'gstin' ? 15 : null,
+              onSubmitted: (_) => _submitText(),
+              decoration: InputDecoration(
+                hintText: switch (_cur) { 'name' => tr('Jaise: Rakesh Sharma'), 'shop' => tr('Sharma Kirana Store'), 'gstin' => '23ABCDE1234F1Z5', _ => 'sharmastore@okaxis' },
+                counterText: '',
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              ),
+            ),
+          ),
+          if (_cur == 'upi') TextButton(onPressed: () { _upi = ''; _next(); }, child: Text(tr('Baad mein'))),
+          const SizedBox(width: 6),
+          IconButton.filled(onPressed: _submitText, icon: const Icon(Icons.send), style: IconButton.styleFrom(backgroundColor: brand, padding: const EdgeInsets.all(14))),
+        ]);
+      case 'type':
+        return _choices(businessTypes, (b) => b.$1, (b, _) => SizedBox(width: wide / 2 - 44, child: _card(b.$2, b.$3, b.$4)), _type, (v) => _type = v);
+      case 'size':
+        return _choices(businessSizes, (b) => b.$1, (b, _) => SizedBox(width: wide / 2 - 44, child: _card(b.$2, b.$3, b.$4)), _size, (v) => _size = v);
+      case 'turnover':
+        return _choices([...turnoverBands, ('', 'Pata nahi')], (b) => b.$1, (b, _) => Text(tr(b.$2)), _turnover, (v) => _turnover = v);
+      case 'gst':
+        return Row(children: [
+          Expanded(child: FilledButton(onPressed: () { setState(() => _gst = true); _next(); }, style: FilledButton.styleFrom(padding: const EdgeInsets.all(16)), child: Text(tr('Haan, GST hai')))),
+          const SizedBox(width: 10),
+          Expanded(child: OutlinedButton(onPressed: () { setState(() { _gst = false; _gstin = ''; }); _next(); }, style: OutlinedButton.styleFrom(padding: const EdgeInsets.all(16)), child: Text(tr('Nahi')))),
+        ]);
+      case 'features':
+        return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final f in featureList)
+              FilterChip(
+                avatar: Icon(f.$2, size: 18),
+                label: Text(tr(f.$3)),
+                selected: _feats.contains(f.$1),
+                onSelected: f.$1 == 'khata' ? null : (s) => setState(() { _featsTouched = true; s ? _feats.add(f.$1) : _feats.remove(f.$1); }),
+              ),
+          ]),
+          const SizedBox(height: 10),
+          FilledButton(onPressed: _next, style: FilledButton.styleFrom(padding: const EdgeInsets.all(14)), child: Text(tr('Aage'))),
+        ]);
+      case 'start':
+        return Column(mainAxisSize: MainAxisSize.min, children: [
+          for (final o in startOptions)
+            Card(
+              margin: const EdgeInsets.only(bottom: 6),
+              child: ListTile(
+                dense: true,
+                leading: Icon(o.$2, color: brand),
+                title: Text(tr(o.$3), style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text(tr(o.$4)),
+                trailing: _start == o.$1 ? const Icon(Icons.check_circle, color: brand) : const Icon(Icons.chevron_right),
+                onTap: () { setState(() => _start = o.$1); _next(); },
+              ),
+            ),
+        ]);
+      default: // done
+        return FilledButton.icon(
+          onPressed: _finish,
+          icon: const Icon(Icons.rocket_launch_outlined),
+          style: FilledButton.styleFrom(padding: const EdgeInsets.all(16), minimumSize: const Size.fromHeight(52)),
+          label: Text(tr(widget.editing ? 'Save karein' : 'Munshi shuru karein'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        );
+    }
+  }
+}
+
+/// Add customers from the phone book one after another (Android's picker; no contacts permission needed).
+Future<int> addFromContacts(BuildContext context) async {
+  var n = 0;
+  final picker = FlutterNativeContactPicker();
+  while (context.mounted) {
+    final c = await picker.selectContact();
+    if (c == null) break;
+    final name = (c.fullName ?? '').trim();
+    if (name.isEmpty) continue;
+    final phone = ((c.selectedPhoneNumber ?? (c.phoneNumbers?.isNotEmpty == true ? c.phoneNumbers!.first : '')).replaceAll(RegExp(r'\D'), ''));
+    final p = store.party(name)!;
+    if (phone.isNotEmpty) p.phone = phone.length > 10 ? phone.substring(phone.length - 10) : phone;
+    n++;
+    await store.save();
+    if (!context.mounted) break;
+    final more = await showDialog<bool>(context: context, builder: (d) => AlertDialog(
+      content: Text('$name ✓  ($n)\n${tr('Aur grahak jodein?')}'),
+      actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Bas'))), FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(tr('Aur jodo')))],
+    ));
+    if (more != true) break;
+  }
+  return n;
+}

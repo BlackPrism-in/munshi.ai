@@ -4,8 +4,9 @@ import 'package:flutter/services.dart';
 import '../api.dart';
 import '../i18n.dart';
 import '../main.dart';
-import '../store.dart';
 import '../sync.dart';
+
+export 'setup.dart';
 
 /// WhatsApp OTP login (same flow as PrismGo): number -> 6-digit code on WhatsApp -> verify.
 class LoginScreen extends StatefulWidget {
@@ -128,86 +129,3 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
-/// Onboarding after first login: "Tell us a little about your business" (Khatabook-style), also opened from More.
-class SetupScreen extends StatefulWidget {
-  const SetupScreen({super.key, this.editing = false});
-  final bool editing;
-  @override
-  State<SetupScreen> createState() => _SetupScreenState();
-}
-
-class _SetupScreenState extends State<SetupScreen> {
-  late final _first = TextEditingController(text: store.firstName);
-  late final _last = TextEditingController(text: store.lastName);
-  late final _name = TextEditingController(text: store.shopName);
-  late final _gstin = TextEditingController(text: store.gstin);
-  late String _type = store.businessType;
-  late bool _gst = store.gstRegistered;
-  String? _error;
-
-  Future<void> _save() async {
-    final name = _name.text.trim();
-    final g = _gstin.text.trim().toUpperCase().replaceAll(' ', '');
-    if (name.isEmpty) return setState(() => _error = tr('Business ka naam likhiye.'));
-    if (_gst && !gstinValid(g)) return setState(() => _error = tr('GSTIN sahi nahi lag raha. 15 akshar check karein.'));
-    await store.setProfile(first: _first.text.trim(), last: _last.text.trim(), type: _type.isEmpty ? 'others' : _type,
-        gst: _gst, gstinValue: g, name: name);
-    if (widget.editing && mounted) Navigator.pop(context);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    return Scaffold(
-      appBar: AppBar(title: Text(tr('Apne business ke baare mein bataiye'))),
-      body: ListView(padding: const EdgeInsets.all(20), children: [
-        Text(tr('Isse reminder, bill aur report sahi banenge.'), style: t.bodyMedium),
-        const SizedBox(height: 16),
-        Row(children: [
-          Expanded(child: TextField(controller: _first, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: tr('Pehla naam')))),
-          const SizedBox(width: 10),
-          Expanded(child: TextField(controller: _last, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: tr('Aakhri naam')))),
-        ]),
-        const SizedBox(height: 16),
-        DropdownButtonFormField<String>(
-          initialValue: _type.isEmpty ? null : _type,
-          isExpanded: true,
-          decoration: InputDecoration(labelText: tr('Business type')),
-          hint: Text(tr('Business type chuniye')),
-          items: [
-            for (final b in businessTypes)
-              DropdownMenuItem(
-                value: b.$1,
-                child: Text('${b.$2}  ${tr(b.$3)} — ${tr(b.$4)}', overflow: TextOverflow.ellipsis),
-              ),
-          ],
-          selectedItemBuilder: (_) => [for (final b in businessTypes) Text('${b.$2}  ${tr(b.$3)}')],
-          onChanged: (v) => setState(() => _type = v ?? ''),
-        ),
-        const SizedBox(height: 16),
-        Text(tr('Kya aapka business GST registered hai?'), style: t.titleSmall),
-        RadioGroup<bool>(
-          groupValue: _gst,
-          onChanged: (v) => setState(() => _gst = v ?? false),
-          child: Row(children: [
-            Expanded(child: RadioListTile<bool>(value: true, title: Text(tr('Haan')), contentPadding: EdgeInsets.zero)),
-            Expanded(child: RadioListTile<bool>(value: false, title: Text(tr('Nahi')), contentPadding: EdgeInsets.zero)),
-          ]),
-        ),
-        if (_gst)
-          TextField(
-            controller: _gstin,
-            maxLength: 15,
-            textCapitalization: TextCapitalization.characters,
-            decoration: const InputDecoration(labelText: 'GSTIN', hintText: '23ABCDE1234F1Z5'),
-          ),
-        const SizedBox(height: 8),
-        TextField(controller: _name, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: '${tr('Business ka naam')}*', hintText: tr('Sharma Kirana Store'))),
-        if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: const TextStyle(color: red))),
-        const SizedBox(height: 20),
-        FilledButton(onPressed: _save, style: FilledButton.styleFrom(padding: const EdgeInsets.all(14)), child: Text(tr('Save karein aur aage badhein'))),
-        if (!widget.editing) TextButton(onPressed: store.loadSample, child: Text(tr('Demo dukaan dekho (sample data)'))),
-      ]),
-    );
-  }
-}

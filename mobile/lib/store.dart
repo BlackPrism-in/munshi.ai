@@ -147,6 +147,11 @@ class Store extends ChangeNotifier {
   // Business profile (like Khatabook's "Tell us about your business")
   String firstName = '', lastName = '', businessType = '', gstin = '', state = '';
   bool gstRegistered = false;
+  // Setup answers: how big the business is and what Munshi should do for it (shapes the app's tabs).
+  String businessSize = '', turnover = '';
+  final Set<String> features = {};
+  /// A feature tab is on when chosen in setup (everything is on for shops set up before this question existed).
+  bool has(String f) => features.isEmpty || features.contains(f);
   bool get profileComplete => shopName.isNotEmpty && businessType.isNotEmpty && (!gstRegistered || gstin.isNotEmpty);
   String? token, phone;
   bool onboarded = false;
@@ -175,6 +180,9 @@ class Store extends ChangeNotifier {
       firstName = j['firstName'] ?? '';
       lastName = j['lastName'] ?? '';
       businessType = j['businessType'] ?? '';
+      businessSize = j['businessSize'] ?? '';
+      turnover = j['turnover'] ?? '';
+      features.addAll(((j['features'] ?? []) as List).map((e) => '$e'));
       gstRegistered = j['gstRegistered'] ?? false;
       gstin = j['gstin'] ?? '';
       state = j['state'] ?? '';
@@ -199,6 +207,7 @@ class Store extends ChangeNotifier {
       'deleted': deleted, 'updatedAt': updatedAt, 'extra': extra,
       'shopName': shopName, 'owner': owner, 'shopPhone': shopPhone,
       'firstName': firstName, 'lastName': lastName, 'businessType': businessType,
+      'businessSize': businessSize, 'turnover': turnover, 'features': features.toList(),
       'gstRegistered': gstRegistered, 'gstin': gstin, 'state': state,
       'parties': parties.map((k, v) => MapEntry(k, v.toJson())),
       'items': items.map((k, v) => MapEntry(k, v.toJson())),
@@ -214,6 +223,7 @@ class Store extends ChangeNotifier {
         'shop': {
           'name': shopName, 'owner': owner, 'phone': shopPhone, 'firstName': firstName, 'lastName': lastName,
           'type': businessType, 'gst': gstRegistered, 'gstin': gstin, 'state': state, 'upi': upi, 'seq': seq,
+          'size': businessSize, 'turnover': turnover, 'features': features.toList(),
         },
         'parties': parties.map((k, v) => MapEntry(k, {...v.toJson(), 'balance': v.balance})),
         'items': items.map((k, v) => MapEntry(k, v.toJson())),
@@ -231,6 +241,9 @@ class Store extends ChangeNotifier {
     firstName = '${sh['firstName'] ?? ''}';
     lastName = '${sh['lastName'] ?? ''}';
     businessType = '${sh['type'] ?? ''}';
+    businessSize = '${sh['size'] ?? ''}';
+    turnover = '${sh['turnover'] ?? ''}';
+    features..clear()..addAll(((sh['features'] ?? []) as List).map((e) => '$e'));
     gstRegistered = sh['gst'] == true;
     gstin = '${sh['gstin'] ?? ''}';
     state = '${sh['state'] ?? ''}';
@@ -273,7 +286,12 @@ class Store extends ChangeNotifier {
   }
 
   Future<void> setProfile({required String first, required String last, required String type,
-      required bool gst, required String gstinValue, required String name}) async {
+      required bool gst, required String gstinValue, required String name,
+      String? size, String? turnoverBand, Set<String>? feats, String? upiId}) async {
+    if (size != null) businessSize = size;
+    if (turnoverBand != null) turnover = turnoverBand;
+    if (feats != null) features..clear()..addAll(feats);
+    if (upiId != null) upi = upiId;
     firstName = first;
     lastName = last;
     owner = [first, last].where((x) => x.isNotEmpty).join(' ');

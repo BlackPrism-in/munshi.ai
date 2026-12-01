@@ -1,9 +1,11 @@
+import 'package:concentric_transition/concentric_transition.dart';
 import 'package:flutter/material.dart';
 
 import '../i18n.dart';
 import '../main.dart';
 
-/// First run: choose language, then three intro slides (Khatabook does language first too).
+/// First run: language, then three short slides with a concentric-circle transition.
+/// After login, SetupScreen asks a few questions to set the business up.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
   @override
@@ -11,95 +13,95 @@ class OnboardingScreen extends StatefulWidget {
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  final _pc = PageController();
-  int _page = 0;
-
-  static final _slides = [
-    (Icons.mic_rounded, 'ob1_title', 'ob1_text'),
-    (Icons.receipt_long_rounded, 'ob2_title', 'ob2_text'),
-    (Icons.chat_rounded, 'ob3_title', 'ob3_text'),
+  static const _cream = Color(0xFFFFF8E7), _mint = Color(0xFFE3F4EA);
+  static final _pages = [
+    (brand, Icons.translate_rounded, '', ''), // language
+    (_cream, Icons.mic_rounded, 'ob1_title', 'ob1_text'),
+    (_mint, Icons.receipt_long_rounded, 'ob2_title', 'ob2_text'),
+    (brand, Icons.chat_rounded, 'ob3_title', 'ob3_text'),
   ];
-
-  void _next() {
-    if (_page < _slides.length) {
-      _pc.nextPage(duration: const Duration(milliseconds: 280), curve: Curves.easeOut);
-    } else {
-      store.setOnboarded();
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: store, // language change re-translates the slides
+      builder: (context, _) => Scaffold(
+        body: Stack(children: [
+          ConcentricPageView(
+            colors: [for (final p in _pages) p.$1],
+            itemCount: _pages.length,
+            radius: 34,
+            duration: const Duration(milliseconds: 900),
+            onFinish: store.setOnboarded,
+            nextButtonBuilder: (context) => const Padding(
+              padding: EdgeInsets.only(left: 3),
+              child: Icon(Icons.arrow_forward_ios_rounded, size: 28),
+            ),
+            itemBuilder: (i) => i == 0 ? _language(context) : _slide(context, i),
+          ),
+          Positioned(
+            top: MediaQuery.of(context).padding.top + 4,
+            right: 8,
+            child: TextButton(onPressed: store.setOnboarded, child: Text(tr('Skip'), style: const TextStyle(color: Colors.black45))),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Color _fg(Color bg) => bg.computeLuminance() > .5 ? brand : Colors.white;
+
+  Widget _language(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    return Scaffold(
-      backgroundColor: brand,
-      body: SafeArea(
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 40, 24, 150),
         child: Column(children: [
-          Align(
-            alignment: Alignment.topRight,
-            child: _page == 0 ? const SizedBox(height: 48) : TextButton(onPressed: store.setOnboarded, child: Text(tr('Skip'), style: const TextStyle(color: Colors.white70))),
-          ),
+          const Icon(Icons.storefront_rounded, size: 52, color: Colors.white),
+          const SizedBox(height: 8),
+          Text('Munshi', style: t.headlineMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
+          Text(tr('Aapki awaaz, aapka hisaab'), style: t.titleSmall?.copyWith(color: Colors.white70)),
+          const SizedBox(height: 22),
+          Text(tr('Apni bhasha chuniye'), style: t.titleLarge?.copyWith(color: Colors.white, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 12),
           Expanded(
-            child: PageView(
-              controller: _pc,
-              onPageChanged: (i) => setState(() => _page = i),
-              children: [
-                // Language
-                ListView(padding: const EdgeInsets.all(24), children: [
-                  const Icon(Icons.translate_rounded, size: 56, color: Colors.white),
-                  const SizedBox(height: 12),
-                  Text(tr('Apni bhasha chuniye'), textAlign: TextAlign.center, style: t.headlineSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 20),
-                  for (final e in langNames.entries)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Material(
-                        color: e.key == lang ? Colors.white : Colors.white.withValues(alpha: .12),
-                        borderRadius: BorderRadius.circular(14),
-                        child: ListTile(
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                          onTap: () => store.setLang(e.key),
-                          title: Text(e.value, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: e.key == lang ? brand : Colors.white)),
-                          trailing: e.key == lang ? const Icon(Icons.check_circle, color: brand) : null,
-                        ),
-                      ),
+            child: ListView(children: [
+              for (final e in langNames.entries)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Material(
+                    color: e.key == lang ? Colors.white : Colors.white.withValues(alpha: .12),
+                    borderRadius: BorderRadius.circular(14),
+                    child: ListTile(
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      onTap: () => store.setLang(e.key),
+                      title: Text(e.value, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: e.key == lang ? brand : Colors.white)),
+                      trailing: e.key == lang ? const Icon(Icons.check_circle, color: brand) : null,
                     ),
-                ]),
-                for (final s in _slides)
-                  Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      CircleAvatar(radius: 64, backgroundColor: Colors.white, child: Icon(s.$1, size: 64, color: brand)),
-                      const SizedBox(height: 32),
-                      Text(tr(s.$2), textAlign: TextAlign.center, style: t.headlineSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 14),
-                      Text(tr(s.$3), textAlign: TextAlign.center, style: t.titleMedium?.copyWith(color: Colors.white70, height: 1.4)),
-                    ]),
                   ),
-              ],
-            ),
+                ),
+            ]),
           ),
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            for (var i = 0; i <= _slides.length; i++)
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                margin: const EdgeInsets.all(4),
-                width: i == _page ? 22 : 8,
-                height: 8,
-                decoration: BoxDecoration(color: i == _page ? Colors.white : Colors.white38, borderRadius: BorderRadius.circular(8)),
-              ),
-          ]),
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: brand, padding: const EdgeInsets.all(16)),
-                onPressed: _next,
-                child: Text(_page < _slides.length ? tr('Aage') : tr('Shuru karein'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-              ),
-            ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _slide(BuildContext context, int i) {
+    final p = _pages[i], fg = _fg(p.$1), t = Theme.of(context).textTheme;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(32, 40, 32, 170),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Container(
+            padding: const EdgeInsets.all(30),
+            decoration: BoxDecoration(shape: BoxShape.circle, color: fg.withValues(alpha: .12)),
+            child: Icon(p.$2, size: 72, color: fg),
           ),
+          const SizedBox(height: 32),
+          Text(tr(p.$3), textAlign: TextAlign.center, style: t.headlineSmall?.copyWith(color: fg, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 14),
+          Text(tr(p.$4), textAlign: TextAlign.center, style: t.titleMedium?.copyWith(color: fg.withValues(alpha: .8), height: 1.4)),
         ]),
       ),
     );
