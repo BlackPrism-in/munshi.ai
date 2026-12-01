@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
+import '../app_lock.dart';
 import '../i18n.dart';
 import '../main.dart';
 import '../store.dart';
@@ -378,6 +379,16 @@ class MoreTab extends StatelessWidget {
             onTap: () => _import(context)),
         ListTile(leading: Icon(Icons.dataset_outlined), title: Text(tr('Demo data load karo')), onTap: () { store.loadSample(); _snack(context, 'Sample shop loaded'); }),
         const CloudTile(),
+        ListenableBuilder(
+          listenable: appLock,
+          builder: (context, _) => ListTile(
+            leading: Icon(appLock.enabled ? Icons.lock : Icons.lock_open_outlined),
+            title: Text(tr('App lock')),
+            subtitle: Text(tr(appLock.enabled ? (appLock.biometric ? 'PIN + fingerprint' : 'PIN') : 'Band')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AppLockSettings())),
+          ),
+        ),
         ListTile(
           leading: Icon(Icons.delete_forever_outlined, color: red),
           title: Text(tr('Saara data mitao'), style: TextStyle(color: red)),
@@ -410,6 +421,7 @@ class MoreTab extends StatelessWidget {
     await cloud.forget();
     Api.token = null;
     await store.setSession(null, null);
+    await appLock.disable(); // the next person to log in on this phone sets their own
   }
 
   Future<void> _deleteAccount(BuildContext context) async {
@@ -424,6 +436,7 @@ class MoreTab extends StatelessWidget {
       await cloud.forget();
       Api.token = null;
       await store.setSession(null, null);
+      await appLock.disable();
     } on ApiError catch (e) {
       if (context.mounted) _snack(context, e.message);
     }

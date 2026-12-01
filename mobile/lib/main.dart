@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'app_lock.dart';
 import 'i18n.dart';
 import 'screens/home.dart';
 import 'screens/login.dart';
@@ -18,6 +19,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await loadI18n();
   await store.load();
+  await appLock.load();
   Api.token = store.token;
   runApp(const MunshiApp());
   cloud.start(); // background: pull + merge the cloud backup, then keep it updated
@@ -33,6 +35,7 @@ class MunshiApp extends StatelessWidget {
     return MaterialApp(
       title: 'Munshi',
       debugShowCheckedModeBanner: false,
+      builder: (context, child) => LockGate(child: child ?? const SizedBox.shrink()),
       theme: ThemeData(
         colorScheme: scheme,
         useMaterial3: true,

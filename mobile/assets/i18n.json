@@ -2722,6 +2722,279 @@
       "bn": "জি",
       "ne": "जी",
       "mr": "जी"
+    },
+    "1 minute baad": {
+      "en": "After 1 minute",
+      "hi": "1 मिनट बाद",
+      "bn": "১ মিনিট পরে",
+      "ne": "१ मिनेटपछि",
+      "mr": "१ मिनिटानंतर"
+    },
+    "5 minute baad": {
+      "en": "After 5 minutes",
+      "hi": "5 मिनट बाद",
+      "bn": "৫ মিনিট পরে",
+      "ne": "५ मिनेटपछि",
+      "mr": "५ मिनिटांनंतर"
+    },
+    "Abhi ka PIN daaliye": {
+      "en": "Enter your current PIN",
+      "hi": "अभी का PIN डालिए",
+      "bn": "বর্তমান PIN দিন",
+      "ne": "हालको PIN हाल्नुहोस्",
+      "mr": "सध्याचा PIN टाका"
+    },
+    "App lock": {
+      "en": "App lock",
+      "hi": "ऐप लॉक",
+      "bn": "অ্যাপ লক",
+      "ne": "एप लक",
+      "mr": "ॲप लॉक"
+    },
+    "App lock band karein": {
+      "en": "Turn off app lock",
+      "hi": "ऐप लॉक बंद करें",
+      "bn": "অ্যাপ লক বন্ধ করুন",
+      "ne": "एप लक बन्द गर्नुहोस्",
+      "mr": "ॲप लॉक बंद करा"
+    },
+    "App lock chalu ho gaya": {
+      "en": "App lock is on",
+      "hi": "ऐप लॉक चालू हो गया",
+      "bn": "অ্যাপ লক চালু হয়েছে",
+      "ne": "एप लक सुरु भयो",
+      "mr": "ॲप लॉक सुरू झाले"
+    },
+    "App se bahar jaate hi": {
+      "en": "As soon as I leave the app",
+      "hi": "ऐप से बाहर जाते ही",
+      "bn": "অ্যাপ থেকে বের হলেই",
+      "ne": "एपबाट बाहिर जाने बित्तिकै",
+      "mr": "ॲपमधून बाहेर पडताच"
+    },
+    "Bahut galat koshish. Ruk kar dobara try karein:": {
+      "en": "Too many wrong tries. Try again in",
+      "hi": "बहुत गलत कोशिश। रुककर दोबारा कोशिश करें:",
+      "bn": "অনেকবার ভুল হয়েছে। অপেক্ষা করে আবার চেষ্টা করুন:",
+      "ne": "धेरै पटक गलत भयो। पर्खेर फेरि प्रयास गर्नुहोस्:",
+      "mr": "खूप चुकीचे प्रयत्न. थांबून पुन्हा प्रयत्न करा:"
+    },
+    "Band": {
+      "en": "Off",
+      "hi": "बंद",
+      "bn": "বন্ধ",
+      "ne": "बन्द",
+      "mr": "बंद"
+    },
+    "Fingerprint se bhi kholein?": {
+      "en": "Unlock with fingerprint too?",
+      "hi": "फिंगरप्रिंट से भी खोलें?",
+      "bn": "আঙুলের ছাপ দিয়েও খুলবেন?",
+      "ne": "औंठाछापले पनि खोल्ने?",
+      "mr": "फिंगरप्रिंटनेही उघडायचे?"
+    },
+    "Fingerprint se kholein": {
+      "en": "Unlock with fingerprint",
+      "hi": "फिंगरप्रिंट से खोलें",
+      "bn": "আঙুলের ছাপ দিয়ে খুলুন",
+      "ne": "औंठाछापले खोल्नुहोस्",
+      "mr": "फिंगरप्रिंटने उघडा"
+    },
+    "Fingerprint sensor chhuiye": {
+      "en": "Touch the fingerprint sensor",
+      "hi": "फिंगरप्रिंट सेंसर छुइए",
+      "bn": "আঙুলের ছাপ সেন্সর ছুঁয়ে দিন",
+      "ne": "औंठाछाप सेन्सर छुनुहोस्",
+      "mr": "फिंगरप्रिंट सेन्सरला स्पर्श करा"
+    },
+    "Galat PIN": {
+      "en": "Wrong PIN",
+      "hi": "गलत PIN",
+      "bn": "ভুল PIN",
+      "ne": "गलत PIN",
+      "mr": "चुकीचा PIN"
+    },
+    "Haan, mitao": {
+      "en": "Yes, erase",
+      "hi": "हाँ, मिटाओ",
+      "bn": "হ্যাঁ, মুছে দিন",
+      "ne": "हो, मेटाउनुहोस्",
+      "mr": "हो, पुसा"
+    },
+    "Internet chahiye. Dobara try karein.": {
+      "en": "You need internet. Please try again.",
+      "hi": "इंटरनेट चाहिए। दोबारा कोशिश करें।",
+      "bn": "ইন্টারনেট লাগবে। আবার চেষ্টা করুন।",
+      "ne": "इन्टरनेट चाहिन्छ। फेरि प्रयास गर्नुहोस्।",
+      "mr": "इंटरनेट हवे. पुन्हा प्रयत्न करा."
+    },
+    "Is phone par fingerprint set nahi hai (phone Settings → Security)": {
+      "en": "No fingerprint is set up on this phone (phone Settings → Security)",
+      "hi": "इस फ़ोन पर फिंगरप्रिंट सेट नहीं है (फ़ोन Settings → Security)",
+      "bn": "এই ফোনে আঙুলের ছাপ সেট করা নেই (ফোনের Settings → Security)",
+      "ne": "यो फोनमा औंठाछाप सेट छैन (फोन Settings → Security)",
+      "mr": "या फोनवर फिंगरप्रिंट सेट नाही (फोन Settings → Security)"
+    },
+    "Lock kab lage": {
+      "en": "Lock when",
+      "hi": "लॉक कब लगे",
+      "bn": "কখন লক হবে",
+      "ne": "कहिले लक होस्",
+      "mr": "लॉक केव्हा लागावा"
+    },
+    "Mitao": {
+      "en": "Delete",
+      "hi": "मिटाओ",
+      "bn": "মুছুন",
+      "ne": "मेटाउनुहोस्",
+      "mr": "पुसा"
+    },
+    "Munshi band hai": {
+      "en": "Munshi is locked",
+      "hi": "मुंशी बंद है",
+      "bn": "মুন্সি লক করা আছে",
+      "ne": "मुन्सी लक छ",
+      "mr": "मुंशी लॉक आहे"
+    },
+    "Munshi kholne ke liye ungli lagaiye": {
+      "en": "Use your fingerprint to open Munshi",
+      "hi": "मुंशी खोलने के लिए उंगली लगाइए",
+      "bn": "মুন্সি খুলতে আঙুল দিন",
+      "ne": "मुन्सी खोल्न औंला राख्नुहोस्",
+      "mr": "मुंशी उघडण्यासाठी बोट ठेवा"
+    },
+    "Munshi kholne par PIN ya fingerprint maange": {
+      "en": "Ask for PIN or fingerprint when Munshi opens",
+      "hi": "मुंशी खोलने पर PIN या फिंगरप्रिंट माँगे",
+      "bn": "মুন্সি খুললে PIN বা আঙুলের ছাপ চাইবে",
+      "ne": "मुन्सी खोल्दा PIN वा औंठाछाप माग्ने",
+      "mr": "मुंशी उघडताना PIN किंवा फिंगरप्रिंट मागावा"
+    },
+    "PIN": {
+      "en": "PIN",
+      "hi": "PIN",
+      "bn": "PIN",
+      "ne": "PIN",
+      "mr": "PIN"
+    },
+    "PIN + fingerprint": {
+      "en": "PIN + fingerprint",
+      "hi": "PIN + फिंगरप्रिंट",
+      "bn": "PIN + আঙুলের ছাপ",
+      "ne": "PIN + औंठाछाप",
+      "mr": "PIN + फिंगरप्रिंट"
+    },
+    "PIN badlein": {
+      "en": "Change PIN",
+      "hi": "PIN बदलें",
+      "bn": "PIN বদলান",
+      "ne": "PIN बदल्नुहोस्",
+      "mr": "PIN बदला"
+    },
+    "PIN bhool gaye?": {
+      "en": "Forgot PIN?",
+      "hi": "PIN भूल गए?",
+      "bn": "PIN ভুলে গেছেন?",
+      "ne": "PIN बिर्सनुभयो?",
+      "mr": "PIN विसरलात?"
+    },
+    "PIN daaliye": {
+      "en": "Enter your PIN",
+      "hi": "PIN डालिए",
+      "bn": "PIN দিন",
+      "ne": "PIN हाल्नुहोस्",
+      "mr": "PIN टाका"
+    },
+    "PIN mel nahi khaya. Phir se banaiye.": {
+      "en": "The PINs didn't match. Please set it again.",
+      "hi": "PIN मेल नहीं खाया। फिर से बनाइए।",
+      "bn": "PIN মেলেনি। আবার সেট করুন।",
+      "ne": "PIN मिलेन। फेरि बनाउनुहोस्।",
+      "mr": "PIN जुळला नाही. पुन्हा तयार करा."
+    },
+    "PIN se kholein": {
+      "en": "Use PIN",
+      "hi": "PIN से खोलें",
+      "bn": "PIN দিয়ে খুলুন",
+      "ne": "PIN ले खोल्नुहोस्",
+      "mr": "PIN ने उघडा"
+    },
+    "Pakka? Saara khata mit jayega.": {
+      "en": "Sure? The whole khata will be erased.",
+      "hi": "पक्का? सारा खाता मिट जाएगा।",
+      "bn": "নিশ্চিত? পুরো খাতা মুছে যাবে।",
+      "ne": "पक्का? सबै खाता मेटिनेछ।",
+      "mr": "नक्की? सगळे खाते पुसले जाईल."
+    },
+    "Yeh PIN aasaani se andaaza lag jata hai. Doosra chuniye.": {
+      "en": "That PIN is easy to guess. Please choose another.",
+      "hi": "यह PIN आसानी से अंदाज़ा लग जाता है। दूसरा चुनिए।",
+      "bn": "এই PIN সহজেই আন্দাজ করা যায়। অন্যটি বেছে নিন।",
+      "ne": "यो PIN सजिलै अनुमान गर्न सकिन्छ। अर्को छान्नुहोस्।",
+      "mr": "हा PIN सहज ओळखता येतो. दुसरा निवडा."
+    },
+    "Naya PIN banaiye": {
+      "en": "Set a new PIN",
+      "hi": "नया PIN बनाइए",
+      "bn": "নতুন PIN সেট করুন",
+      "ne": "नयाँ PIN बनाउनुहोस्",
+      "mr": "नवीन PIN तयार करा"
+    },
+    "Wahi PIN dobara daaliye": {
+      "en": "Enter the same PIN again",
+      "hi": "वही PIN दोबारा डालिए",
+      "bn": "একই PIN আবার দিন",
+      "ne": "उही PIN फेरि हाल्नुहोस्",
+      "mr": "तोच PIN पुन्हा टाका"
+    },
+    "4 ank, jo sirf aapko pata ho": {
+      "en": "4 digits only you know",
+      "hi": "4 अंक, जो सिर्फ़ आपको पता हो",
+      "bn": "৪টি সংখ্যা, যা শুধু আপনি জানেন",
+      "ne": "४ अङ्क, जुन तपाईंलाई मात्र थाहा होस्",
+      "mr": "४ अंक, जे फक्त तुम्हाला माहीत असतील"
+    },
+    "Pakka karne ke liye": {
+      "en": "To confirm",
+      "hi": "पक्का करने के लिए",
+      "bn": "নিশ্চিত করতে",
+      "ne": "पक्का गर्न",
+      "mr": "खात्री करण्यासाठी"
+    },
+    "Dobara login karein": {
+      "en": "Log in again",
+      "hi": "दोबारा लॉगिन करें",
+      "bn": "আবার লগইন করুন",
+      "ne": "फेरि लगइन गर्नुहोस्",
+      "mr": "पुन्हा लॉगिन करा"
+    },
+    "Khata mitakar kholo": {
+      "en": "Erase khata and open",
+      "hi": "खाता मिटाकर खोलो",
+      "bn": "খাতা মুছে খুলুন",
+      "ne": "खाता मेटाएर खोल्नुहोस्",
+      "mr": "खाते पुसून उघडा"
+    },
+    "WhatsApp se dobara login karna hoga. Aapka khata cloud par safe hai, login ke baad wapas aa jayega.": {
+      "en": "You'll need to log in again with WhatsApp. Your khata is safe in the cloud and comes back after login.",
+      "hi": "WhatsApp से दोबारा लॉगिन करना होगा। आपका खाता क्लाउड पर सुरक्षित है, लॉगिन के बाद वापस आ जाएगा।",
+      "bn": "WhatsApp দিয়ে আবার লগইন করতে হবে। আপনার খাতা ক্লাউডে নিরাপদ, লগইনের পরে ফিরে আসবে।",
+      "ne": "WhatsApp बाट फेरि लगइन गर्नुपर्छ। तपाईंको खाता क्लाउडमा सुरक्षित छ, लगइनपछि फर्किन्छ।",
+      "mr": "WhatsApp ने पुन्हा लॉगिन करावे लागेल. तुमचे खाते क्लाउडवर सुरक्षित आहे, लॉगिननंतर परत येईल."
+    },
+    "Is phone ka khata cloud par nahi hai. PIN hatane ke liye is phone ka khata mitana padega. Yeh wapas nahi aayega.": {
+      "en": "This phone's khata isn't backed up to the cloud. To remove the PIN, the khata on this phone must be erased. It can't be recovered.",
+      "hi": "इस फ़ोन का खाता क्लाउड पर नहीं है। PIN हटाने के लिए इस फ़ोन का खाता मिटाना पड़ेगा। यह वापस नहीं आएगा।",
+      "bn": "এই ফোনের খাতা ক্লাউডে নেই। PIN সরাতে এই ফোনের খাতা মুছতে হবে। এটি আর ফিরবে না।",
+      "ne": "यो फोनको खाता क्लाउडमा छैन। PIN हटाउन यो फोनको खाता मेटाउनुपर्छ। यो फर्किँदैन।",
+      "mr": "या फोनचे खाते क्लाउडवर नाही. PIN काढण्यासाठी या फोनचे खाते पुसावे लागेल. ते परत येणार नाही."
+    },
+    "PIN sirf is phone par rehta hai, kahin bheja nahi jata. Bhool gaye to WhatsApp se dobara login karna hoga: cloud backup ho to khata wapas aa jayega, warna is phone ka khata mitana padega.": {
+      "en": "Your PIN stays only on this phone and is never sent anywhere. If you forget it, you log in again with WhatsApp: with a cloud backup your khata comes back; without one, the khata on this phone has to be erased.",
+      "hi": "PIN सिर्फ़ इस फ़ोन पर रहता है, कहीं भेजा नहीं जाता। भूल गए तो WhatsApp से दोबारा लॉगिन करना होगा: क्लाउड बैकअप हो तो खाता वापस आ जाएगा, वरना इस फ़ोन का खाता मिटाना पड़ेगा।",
+      "bn": "PIN শুধু এই ফোনেই থাকে, কোথাও পাঠানো হয় না। ভুলে গেলে WhatsApp দিয়ে আবার লগইন করতে হবে: ক্লাউড ব্যাকআপ থাকলে খাতা ফিরে আসবে, না থাকলে এই ফোনের খাতা মুছতে হবে।",
+      "ne": "PIN यो फोनमा मात्र रहन्छ, कतै पठाइँदैन। बिर्सनुभयो भने WhatsApp बाट फेरि लगइन गर्नुपर्छ: क्लाउड ब्याकअप भए खाता फर्किन्छ, नभए यो फोनको खाता मेटाउनुपर्छ।",
+      "mr": "PIN फक्त या फोनवर राहतो, कुठेही पाठवला जात नाही. विसरलात तर WhatsApp ने पुन्हा लॉगिन करावे लागेल: क्लाउड बॅकअप असेल तर खाते परत येईल, नाहीतर या फोनचे खाते पुसावे लागेल."
     }
   },
   "voice": {

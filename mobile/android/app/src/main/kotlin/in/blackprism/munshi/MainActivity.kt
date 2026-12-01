@@ -1,5 +1,6 @@
 package `in`.blackprism.munshi
 
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 
-class MainActivity : FlutterActivity()
+// FragmentActivity: the fingerprint prompt (local_auth / BiometricPrompt) needs it for the app lock.
+class MainActivity : FlutterFragmentActivity()
