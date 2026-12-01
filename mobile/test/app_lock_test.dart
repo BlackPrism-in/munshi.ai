@@ -62,6 +62,15 @@ void main() {
     expect([appLock.enabled, appLock.locked], [false, false]);
   });
 
+  test('a PIN set by the earlier build (12,000 rounds, not stored) still opens the app', () async {
+    SharedPreferences.setMockInitialValues({'lock.hash': hashPin('4826', 'old-salt', rounds: 12000), 'lock.salt': 'old-salt'});
+    final old = AppLock();
+    await old.load();
+    expect(await old.check('4826'), isNull);
+    await old.setPin('5937'); // a new PIN uses the current, faster setting
+    expect(await old.check('5937'), isNull);
+  });
+
   testWidgets('the lock screen covers the app until the PIN is typed', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await appLock.load();

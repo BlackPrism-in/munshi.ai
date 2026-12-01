@@ -13,13 +13,17 @@ class OnboardingScreen extends StatefulWidget {
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  static const _cream = Color(0xFFFFF8E7), _mint = Color(0xFFE3F4EA);
+  static const _cream = Color(0xFFFFF8E7), _teal = Color(0xFF0E4D5C), _mint = Color(0xFFE3F4EA);
+  // Dark and light pages alternate: the round button takes the NEXT page's colour (the last one wraps to the
+  // first), so this keeps every button visible against its page.
   static final _pages = [
     (brand, Icons.translate_rounded, '', ''), // language
     (_cream, Icons.mic_rounded, 'ob1_title', 'ob1_text'),
-    (_mint, Icons.receipt_long_rounded, 'ob2_title', 'ob2_text'),
-    (brand, Icons.chat_rounded, 'ob3_title', 'ob3_text'),
+    (_teal, Icons.receipt_long_rounded, 'ob2_title', 'ob2_text'),
+    (_mint, Icons.chat_rounded, 'ob3_title', 'ob3_text'),
   ];
+  int _page = 0;
+  Color get _nextBg => _pages[(_page + 1) % _pages.length].$1;
 
   @override
   Widget build(BuildContext context) {
@@ -33,16 +37,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             radius: 34,
             duration: const Duration(milliseconds: 900),
             onFinish: store.setOnboarded,
-            nextButtonBuilder: (context) => const Padding(
-              padding: EdgeInsets.only(left: 3),
-              child: Icon(Icons.arrow_forward_ios_rounded, size: 28),
+            onChange: (i) => setState(() => _page = i),
+            nextButtonBuilder: (context) => Padding(
+              padding: const EdgeInsets.only(left: 3),
+              child: Semantics(
+                label: tr(_page == _pages.length - 1 ? 'Shuru karein' : 'Aage'),
+                child: Icon(Icons.arrow_forward_ios_rounded, size: 28, color: _fg(_nextBg)),
+              ),
             ),
             itemBuilder: (i) => i == 0 ? _language(context) : _slide(context, i),
           ),
           Positioned(
             top: MediaQuery.of(context).padding.top + 4,
             right: 8,
-            child: TextButton(onPressed: store.setOnboarded, child: Text(tr('Skip'), style: const TextStyle(color: Colors.black45))),
+            child: TextButton(onPressed: store.setOnboarded,
+                child: Text(tr('Skip'), style: TextStyle(color: _fg(_pages[_page].$1).withValues(alpha: .85), fontWeight: FontWeight.w600))),
           ),
         ]),
       ),

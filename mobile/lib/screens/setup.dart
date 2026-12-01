@@ -202,10 +202,10 @@ class _SetupScreenState extends State<SetupScreen> {
     _misses = 0;
     switch (_cur) {
       case 'name' || 'shop' || 'gstin':
-        _text.text = h.text!;
+        _setText(h.text!);
         _submitText();
       case 'upi':
-        if (h.later) { _upi = ''; _next(); } else { _text.text = h.text ?? ''; _submitText(); }
+        if (h.later) { _upi = ''; _next(); } else { _setText(h.text ?? ''); _submitText(); }
       case 'type' || 'size' || 'turnover' || 'start':
         if (h.pick == null) return _missed();
         setState(() => switch (_cur) { 'type' => _type = h.pick!, 'size' => _size = h.pick!, 'turnover' => _turnover = h.pick!, _ => _start = h.pick! });
@@ -276,7 +276,7 @@ class _SetupScreenState extends State<SetupScreen> {
     setState(() {
       _step = step.clamp(0, _steps.length - 1);
       _error = null;
-      _text.text = switch (_cur) { 'name' => _name, 'shop' => _shop, 'gstin' => _gstin, 'upi' => _upi, _ => '' };
+      _setText(switch (_cur) { 'name' => _name, 'shop' => _shop, 'gstin' => _gstin, 'upi' => _upi, _ => '' });
       if (_cur == 'features' && !_featsTouched && (_feats.isEmpty || !widget.editing)) _feats = defaultFeatures(_type, _size, _gst == true);
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -286,6 +286,10 @@ class _SetupScreenState extends State<SetupScreen> {
   }
 
   void _next() => _go(_step + 1);
+
+  /// Replace the answer box text with the cursor at the end. (`controller.text = …` leaves the cursor at -1,
+  /// and some Android keyboards then stop sending letters to the box.)
+  void _setText(String t) => _text.value = TextEditingValue(text: t, selection: TextSelection.collapsed(offset: t.length));
 
   void _submitText() {
     final v = _text.text.trim();
@@ -485,6 +489,7 @@ class _SetupScreenState extends State<SetupScreen> {
         return Row(children: [
           Expanded(
             child: TextField(
+              key: ValueKey('answer-$_cur'), // a fresh box (and keyboard connection) for every typed question
               controller: _text,
               autofocus: true,
               textCapitalization: _cur == 'gstin' ? TextCapitalization.characters : _cur == 'upi' ? TextCapitalization.none : TextCapitalization.words,

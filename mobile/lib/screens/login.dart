@@ -82,7 +82,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   FilledButton.icon(
                     onPressed: _busy ? null : _send,
                     icon: Icon(Icons.chat),
-                    label: Text(_busy ? 'Bhej rahe hain…' : 'WhatsApp par code bhejo'),
+                    label: Text(tr(_busy ? 'Bhej rahe hain…' : 'WhatsApp par code bhejo')),
                     style: FilledButton.styleFrom(backgroundColor: Color(0xFF25D366), foregroundColor: Colors.black, padding: EdgeInsets.all(14)),
                   ),
                 ] else ...[

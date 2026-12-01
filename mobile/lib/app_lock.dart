@@ -18,9 +18,11 @@ import 'sync.dart';
 
 const pinLength = 4;
 
-/// PBKDF-style stretch of the PIN with a per-phone salt, so the stored value can't be reversed by trying
-/// all 10,000 PINs quickly.
-String hashPin(String pin, String salt, {int rounds = 12000}) {
+/// Salted, stretched hash of the PIN, so the stored value isn't the PIN itself. With only 10,000 possible PINs
+/// the real protection is the growing wait after wrong tries; the rounds are kept low enough that checking
+/// feels instant on an old phone (12,000 took about a second and swallowed digits typed straight after).
+const pinRounds = 2000;
+String hashPin(String pin, String salt, {int rounds = pinRounds}) {
   var h = sha256.convert(utf8.encode('$salt:$pin')).bytes;
   final s = utf8.encode(salt);
   for (var i = 0; i < rounds; i++) {
@@ -38,6 +40,7 @@ Duration lockoutFor(int fails) => fails < 5 ? Duration.zero : Duration(seconds: 
 class AppLock extends ChangeNotifier with WidgetsBindingObserver {
   SharedPreferences? _p;
   String _hash = '', _salt = '';
+  int _rounds = pinRounds;
   bool biometric = false;
   int afterSeconds = 60; // lock again after this long in the background (0 = as soon as you leave)
   int _fails = 0, _until = 0;
@@ -53,6 +56,7 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
     _p = await SharedPreferences.getInstance();
     _hash = _p!.getString('lock.hash') ?? '';
     _salt = _p!.getString('lock.salt') ?? '';
+    _rounds = _p!.getInt('lock.rounds') ?? 12000; // PINs set before the rounds were stored used 12,000
     biometric = _p!.getBool('lock.bio') ?? false;
     afterSeconds = _p!.getInt('lock.after') ?? 60;
     _fails = _p!.getInt('lock.fails') ?? 0;
@@ -65,6 +69,7 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
     final p = _p ??= await SharedPreferences.getInstance();
     await p.setString('lock.hash', _hash);
     await p.setString('lock.salt', _salt);
+    await p.setInt('lock.rounds', _rounds);
     await p.setBool('lock.bio', biometric);
     await p.setInt('lock.after', afterSeconds);
     await p.setInt('lock.fails', _fails);
@@ -75,6 +80,7 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> setPin(String pin) async {
     final r = Random.secure();
     _salt = base64.encode(List.generate(16, (_) => r.nextInt(256)));
+    _rounds = pinRounds;
     _hash = hashPin(pin, _salt);
     _fails = 0;
     _until = 0;
@@ -95,7 +101,7 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
   /// Checks a PIN; counts wrong tries and enforces the wait. Returns an error to show, or null when right.
   Future<String?> check(String pin) async {
     if (waitSeconds > 0) return '${tr('Bahut galat koshish. Ruk kar dobara try karein:')} ${waitSeconds}s';
-    if (hashPin(pin, _salt) == _hash) {
+    if (hashPin(pin, _salt, rounds: _rounds) == _hash) {
       _fails = 0;
       _until = 0;
       locked = false;
