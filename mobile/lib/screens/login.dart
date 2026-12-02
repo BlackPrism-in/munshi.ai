@@ -53,7 +53,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     return Scaffold(
-      backgroundColor: brand,
+      backgroundColor: brandDeep,
       body: SafeArea(
         child: ListView(padding: EdgeInsets.all(24), children: [
           SizedBox(height: 32),
@@ -83,7 +83,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     onPressed: _busy ? null : _send,
                     icon: Icon(Icons.chat),
                     label: Text(tr(_busy ? 'Bhej rahe hain…' : 'WhatsApp par code bhejo')),
-                    style: FilledButton.styleFrom(backgroundColor: Color(0xFF25D366), foregroundColor: Colors.black, padding: EdgeInsets.all(14)),
+                    style: FilledButton.styleFrom(backgroundColor: context.mc.wa, foregroundColor: Colors.black, padding: EdgeInsets.all(14)),
                   ),
                 ] else ...[
                   Text(tr('Code daaliye'), style: t.titleLarge),
@@ -93,7 +93,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     Container(
                       margin: EdgeInsets.only(top: 12),
                       padding: EdgeInsets.all(10),
-                      decoration: BoxDecoration(color: Color(0xFFFFF3CD), borderRadius: BorderRadius.circular(8)),
+                      decoration: BoxDecoration(color: context.mc.accentSoft, borderRadius: BorderRadius.circular(8)),
                       child: Text('${tr('Test code')}: $_devCode', style: t.bodyMedium),
                     ),
                   SizedBox(height: 16),
@@ -119,7 +119,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     TextButton(onPressed: _busy ? null : _send, child: Text(tr('Code dobara bhejo'))),
                   ]),
                 ],
-                if (_error != null) Padding(padding: EdgeInsets.only(top: 8), child: Text(_error!, style: TextStyle(color: red))),
+                if (_error != null) Padding(padding: EdgeInsets.only(top: 8), child: Text(_error!, style: TextStyle(color: context.mc.recv))),
               ]),
             ),
           ),

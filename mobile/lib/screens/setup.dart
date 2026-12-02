@@ -341,7 +341,7 @@ class _SetupScreenState extends State<SetupScreen> {
         ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(4),
-          child: LinearProgressIndicator(value: (_step + 1) / steps.length, backgroundColor: Colors.white24, color: Colors.white),
+          child: LinearProgressIndicator(value: (_step + 1) / steps.length, backgroundColor: context.mc.line, color: context.mc.brand),
         ),
       ),
       body: Column(children: [
@@ -357,7 +357,7 @@ class _SetupScreenState extends State<SetupScreen> {
             if (_cur == 'done') _summary(),
           ].reversed.toList()),
         ),
-        if (_error != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(_error!, style: const TextStyle(color: red))),
+        if (_error != null) Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Text(_error!, style: TextStyle(color: context.mc.recv))),
         SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(12, 4, 12, 12), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [_voiceBar(), _input()]))),
       ]),
     );
@@ -371,7 +371,7 @@ class _SetupScreenState extends State<SetupScreen> {
             child: Text(
               _listening ? (_heard.isEmpty ? tr('Sun raha hoon… boliye') : '“$_heard”') : tr('Mic dabaiye aur bolkar jawab dijiye'),
               maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 13, color: _listening ? brand : Colors.black54, fontWeight: _listening ? FontWeight.w600 : FontWeight.w400),
+              style: TextStyle(fontSize: 13, color: _listening ? context.mc.brand : context.mc.muted, fontWeight: _listening ? FontWeight.w600 : FontWeight.w400),
             ),
           ),
           const SizedBox(width: 8),
@@ -379,7 +379,7 @@ class _SetupScreenState extends State<SetupScreen> {
             tooltip: tr(_listening ? 'Bas' : 'Bolkar jawab do'),
             onPressed: _tapMic,
             icon: Icon(_listening ? Icons.stop_rounded : Icons.mic),
-            style: IconButton.styleFrom(backgroundColor: _listening ? red : brand, padding: const EdgeInsets.all(12)),
+            style: IconButton.styleFrom(backgroundColor: _listening ? context.mc.recv : context.mc.brand, padding: EdgeInsets.all(12)),
           ),
         ]),
       );
@@ -390,7 +390,7 @@ class _SetupScreenState extends State<SetupScreen> {
           padding: const EdgeInsets.only(bottom: 8),
           child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
             if (!me) ...[
-              CircleAvatar(radius: 14, backgroundColor: brand.withValues(alpha: faded ? .4 : 1), child: const Text('M', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800))),
+              CircleAvatar(radius: 14, backgroundColor: context.mc.brand.withValues(alpha: faded ? .4 : 1), child: Text('M', style: TextStyle(color: context.mc.onBrand, fontSize: 13, fontWeight: FontWeight.w800))),
               const SizedBox(width: 6),
             ],
             Flexible(
@@ -401,15 +401,15 @@ class _SetupScreenState extends State<SetupScreen> {
                   constraints: const BoxConstraints(maxWidth: 300),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   decoration: BoxDecoration(
-                    color: me ? const Color(0xFFDCF3E4) : Colors.white,
+                    color: me ? context.mc.brandTint : context.mc.surface,
                     borderRadius: BorderRadius.only(
                       topLeft: const Radius.circular(16), topRight: const Radius.circular(16),
                       bottomLeft: Radius.circular(me ? 16 : 4), bottomRight: Radius.circular(me ? 4 : 16)),
                     boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 3, offset: Offset(0, 1))],
                   ),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Flexible(child: Text(text, style: TextStyle(fontSize: 15.5, height: 1.35, color: faded && !me ? Colors.black54 : Colors.black87, fontWeight: me ? FontWeight.w600 : FontWeight.w500))),
-                    if (onTap != null) const Padding(padding: EdgeInsets.only(left: 6), child: Icon(Icons.edit, size: 14, color: Colors.black38)),
+                    Flexible(child: Text(text, style: TextStyle(fontSize: 15.5, height: 1.35, color: faded && !me ? context.mc.muted : context.mc.ink, fontWeight: me ? FontWeight.w600 : FontWeight.w500))),
+                    if (onTap != null) Padding(padding: EdgeInsets.only(left: 6), child: Icon(Icons.edit, size: 14, color: context.mc.muted)),
                   ]),
                 ),
               ),
@@ -421,9 +421,9 @@ class _SetupScreenState extends State<SetupScreen> {
   Widget _note(String s) => Padding(
         padding: const EdgeInsets.fromLTRB(36, 0, 24, 10),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Icon(Icons.info_outline, size: 16, color: Colors.black45),
+          Icon(Icons.info_outline, size: 16, color: context.mc.muted),
           const SizedBox(width: 6),
-          Expanded(child: Text(s, style: const TextStyle(fontSize: 13, color: Colors.black54))),
+          Expanded(child: Text(s, style: TextStyle(fontSize: 13, color: context.mc.muted))),
         ]),
       );
 
@@ -432,12 +432,12 @@ class _SetupScreenState extends State<SetupScreen> {
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(_shop, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: brand)),
-            Text([_answer('type'), _answer('size'), if (_gst == true) 'GST ${_answer('gstin')}'].where((x) => x.isNotEmpty).join(' · '), style: const TextStyle(color: Colors.black54)),
+            Text(_shop, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: context.mc.brand)),
+            Text([_answer('type'), _answer('size'), if (_gst == true) 'GST ${_answer('gstin')}'].where((x) => x.isNotEmpty).join(' · '), style: TextStyle(color: context.mc.muted)),
             const SizedBox(height: 8),
             Wrap(spacing: 6, runSpacing: 6, children: [
               for (final f in featureList.where((f) => _feats.contains(f.$1)))
-                Chip(avatar: Icon(f.$2, size: 16, color: brand), label: Text(tr(f.$3)), visualDensity: VisualDensity.compact),
+                Chip(avatar: Icon(f.$2, size: 16, color: context.mc.brand), label: Text(tr(f.$3)), visualDensity: VisualDensity.compact),
             ]),
           ]),
         ),
@@ -464,8 +464,8 @@ class _SetupScreenState extends State<SetupScreen> {
             SizedBox(
               width: (c.maxWidth - 8) / 2,
               child: Material(
-                color: it.$1 == current ? const Color(0xFFDCF3E4) : Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: it.$1 == current ? brand : Colors.black12)),
+                color: it.$1 == current ? context.mc.brandTint : context.mc.surface,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: it.$1 == current ? context.mc.brand : context.mc.line)),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(12),
                   onTap: () { pick(it.$1); _next(); },
@@ -474,7 +474,7 @@ class _SetupScreenState extends State<SetupScreen> {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                       Text('${it.$2}  ${tr(it.$3)}', style: const TextStyle(fontWeight: FontWeight.w700)),
                       const SizedBox(height: 2),
-                      Text(tr(it.$4), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                      Text(tr(it.$4), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: context.mc.muted)),
                     ]),
                   ),
                 ),
@@ -499,7 +499,7 @@ class _SetupScreenState extends State<SetupScreen> {
               decoration: InputDecoration(
                 hintText: switch (_cur) { 'name' => tr('Jaise: Rakesh Sharma'), 'shop' => tr('Sharma Kirana Store'), 'gstin' => '23ABCDE1234F1Z5', _ => 'sharmastore@okaxis' },
                 counterText: '',
-                hintStyle: const TextStyle(color: Colors.black38, fontStyle: FontStyle.italic),
+                hintStyle: TextStyle(color: context.mc.muted, fontStyle: FontStyle.italic),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
               ),
@@ -507,7 +507,7 @@ class _SetupScreenState extends State<SetupScreen> {
           ),
           if (_cur == 'upi') TextButton(onPressed: () { _upi = ''; _next(); }, child: Text(tr('Baad mein'))),
           const SizedBox(width: 6),
-          IconButton.filled(onPressed: _submitText, icon: const Icon(Icons.send), style: IconButton.styleFrom(backgroundColor: brand, padding: const EdgeInsets.all(14))),
+          IconButton.filled(onPressed: _submitText, icon: Icon(Icons.send), style: IconButton.styleFrom(backgroundColor: context.mc.brand, padding: EdgeInsets.all(14))),
         ]);
       case 'type':
         return _grid(businessTypes, _type, (v) => _type = v);
@@ -542,10 +542,10 @@ class _SetupScreenState extends State<SetupScreen> {
               margin: const EdgeInsets.only(bottom: 6),
               child: ListTile(
                 dense: true,
-                leading: Icon(o.$2, color: brand),
+                leading: Icon(o.$2, color: context.mc.brand),
                 title: Text(tr(o.$3), style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text(tr(o.$4)),
-                trailing: _start == o.$1 ? const Icon(Icons.check_circle, color: brand) : const Icon(Icons.chevron_right),
+                trailing: _start == o.$1 ? Icon(Icons.check_circle, color: context.mc.brand) : Icon(Icons.chevron_right),
                 onTap: () { setState(() => _start = o.$1); _next(); },
               ),
             ),

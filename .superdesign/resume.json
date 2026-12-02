@@ -1,0 +1,14 @@
+{
+  "projectId": "7c2d8d01-5829-428f-a01a-dbfc1caf3827",
+  "brandAssets": { "logo": { "assetKey": "public-icon.svg", "source": "public/icon.svg" } },
+  "targets": {
+    "dashboard": {
+      "baselineDraftId": "ece5ef8f-9c3b-432d-a3d0-2bc7f26d6be5",
+      "activeDraftId": "982f5fe1-9b7b-4604-8f2c-f5f9db021efc",
+      "activeDescription": "Direction B 'Calm paper' (chosen and implemented)",
+      "branches": { "green-ledger": "f5dbf4eb-2aea-44a1-8fa4-7b2bc1a845db", "calm-paper": "982f5fe1-9b7b-4604-8f2c-f5f9db021efc" },
+      "contextFiles": [".superdesign/design-system.md", ".superdesign/init/theme.md", "public/index.html:14:98", "public/style.css:100:276"],
+      "components": []
+    }
+  }
+}

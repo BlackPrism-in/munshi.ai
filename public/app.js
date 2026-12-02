@@ -101,6 +101,9 @@
     if (p.kind === "supplier") return p.balance < 0 ? ["dene hain", "pay"] : p.balance > 0 ? ["advance diya", "recv"] : ["hisaab saaf", ""];
     return p.balance > 0 ? ["lene hain", "recv"] : p.balance < 0 ? ["advance mila", "pay"] : ["hisaab saaf", ""];
   }
+  // Every reminder and statement ends with this line: the customer sees how the shop keeps its khata (ref=wa counts the visits)
+  const SHARE_URL = "https://munshi-mocha.vercel.app/?ref=wa";
+  const sentWith = (L) => I18N.tr("sent_with_munshi", L).replace("{url}", SHARE_URL);
   function waText(p) {
     const L = p.lang || undefined; // the customer's own language, if set on their page
     const shop = db.shop.name || I18N.tr("Munshi", L);
@@ -109,7 +112,8 @@
       .replace("{due}", d ? ` (${I18N.tr("due", L)} ${fmtDue(d)})` : "")
       .replace(new RegExp(`(${p.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})\\s+(ji|जी)(?=[\\s,।.!]|$)`, "i"), (m, n) => (/(\bji|जी)$/i.test(n) ? n : m))
       + (db.shop.phone ? " — " + db.shop.phone : "")
-      + (db.shop.upi && window.MunshiBiz ? `\n${I18N.tr("UPI se pay karein", L)}: ${MunshiBiz.upiLink(p.balance, db.shop.name)}` : "");
+      + (db.shop.upi && window.MunshiBiz ? `\n${I18N.tr("UPI se pay karein", L)}: ${MunshiBiz.upiLink(p.balance, db.shop.name)}` : "")
+      + `\n\n${sentWith(L)}`;
   }
   function waLink(p, text) {
     const num = String(p.phone || "").replace(/\D/g, "");
@@ -128,6 +132,12 @@
     $("#tot-pay").textContent = fmt(pay);
     $("#shop-title").textContent = db.shop.name || "Munshi";
     $("#shop-sub").textContent = I18N.tr("Aapki awaaz, aapka hisaab");
+    const scName = db.shop.name || "Munshi";
+    $("#sc-initial").textContent = scName.slice(0, 1).toUpperCase();
+    $("#sc-name").textContent = scName;
+    // Owner is user data (left untranslated); with no owner, invite the user to fill in the shop details
+    $("#sc-owner").toggleAttribute("data-no-i18n", !!db.shop.owner);
+    $("#sc-owner").textContent = db.shop.owner || I18N.tr("Dukaan ki jaankari");
 
     const all = Object.entries(db.parties);
     $("#n-customer").textContent = all.filter(([, p]) => p.kind !== "supplier").length;
@@ -191,6 +201,11 @@
     for (const p of Object.values(db.parties)) { if (p.balance > 0) recv += p.balance; else pay -= p.balance; }
     $("#d-recv").textContent = fmt(recv);
     $("#d-pay").textContent = fmt(pay);
+    // Get-vs-give bar: the red share is what customers owe, the green rest is what the shop owes
+    const ratio = $("#d-ratio"), total = recv + pay;
+    ratio.classList.toggle("is-empty", !total); // not "empty": that class is the empty-state message style
+    $("#d-ratio-get").style.width = total ? (recv / total) * 100 + "%" : "0";
+    ratio.setAttribute("aria-label", `${I18N.tr("Aapko milenge")} ${fmt(recv)}, ${I18N.tr("Aapko dene hain")} ${fmt(pay)}`);
     const t0 = startOfDay(), m0 = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
     const overdue = Object.values(db.parties).filter(isOverdue);
     const kp = [
@@ -212,7 +227,7 @@
       el.querySelector(".gave").style.height = Math.max(2, (days[i].gave / max) * 120) + "px";
       el.querySelector(".got").style.height = Math.max(2, (days[i].got / max) * 120) + "px";
     });
-    $("#d-overdue").innerHTML = overdue.slice(0, 6).map((p) => `<li class="party-row" data-k="${esc(keyOf(p.name))}"><div class="grow"><div class="party-name">${esc(p.name)}</div><div class="party-sub">${esc(I18N.tr("due"))} ${esc(fmtDue(dueOf(p)))}</div></div><span class="amt recv">${fmt(p.balance)}</span><a class="wa" target="_blank" rel="noopener" href="${waLink(p, waText(p))}">Remind</a></li>`).join("");
+    $("#d-overdue").innerHTML = overdue.slice(0, 6).map((p) => `<li class="party-row" data-k="${esc(keyOf(p.name))}"><span class="avatar">${esc(p.name.slice(0, 1).toUpperCase())}</span><div class="grow"><div class="party-name">${esc(p.name)}</div><div class="party-sub">${esc(I18N.tr("due"))} ${esc(fmtDue(dueOf(p)))}</div></div><span class="amt recv">${fmt(p.balance)}</span><a class="wa" target="_blank" rel="noopener" href="${waLink(p, waText(p))}">Remind</a></li>`).join("");
     $("#d-overdue-empty").hidden = overdue.length > 0;
     const recent = [...entries].sort((a, b) => b.t - a.t).slice(0, 6);
     $("#d-recent").innerHTML = recent.map((e) => `<li class="party-row" data-k="${esc(keyOf(e.party))}"><div class="grow"><div class="party-name">${esc(e.party)}</div><div class="party-sub">${esc(LABEL[e.type] || e.type)} · ${dateStr(e.t)} · ${esc(e.source)}</div></div><span class="amt ${e.delta > 0 ? "recv" : "pay"}">${fmt(e.delta)}</span></li>`).join("");
@@ -301,7 +316,7 @@
   function statementText(p) {
     const lines = [...p.entries].sort((a, b) => b.t - a.t).slice(0, 15).map((e) =>
       `${dateStr(e.t)}  ${e.delta > 0 ? "Diye" : "Mile"} ${fmt(e.delta)}${e.item ? " (" + e.item + ")" : ""}`);
-    return `*${db.shop.name || "Khata"} — ${p.name}*\n${lines.join("\n")}\n\n*Baaki: ${fmt(p.balance)}* (${balanceWords(p)[0]})\n— Munshi se bheja gaya`;
+    return `*${db.shop.name || "Khata"} — ${p.name}*\n${lines.join("\n")}\n\n*Baaki: ${fmt(p.balance)}* (${balanceWords(p)[0]})\n\n${sentWith(p.lang || undefined)}`;
   }
 
   $("#pv-back").addEventListener("click", closeParty);
@@ -343,6 +358,7 @@
   $("#top-dues").addEventListener("click", openFromList);
   $("#d-collect")?.addEventListener("click", openFromList);
   ["#d-overdue", "#d-recent", "#d-top"].forEach((id) => $(id).addEventListener("click", openFromList));
+  $("#shop-card").addEventListener("click", () => $$(".tabs button").find((b) => b.dataset.tab === "more").click());
   $("#d-report").addEventListener("click", () => $$(".tabs button").find((b) => b.dataset.tab === "reports").click());
   let photoHint = "";
   $(".quick").addEventListener("click", (e) => {

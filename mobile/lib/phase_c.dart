@@ -110,7 +110,7 @@ Future<void> checkLimits(BuildContext context, Iterable<String> names) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (d) => AlertDialog(
-      icon: const Icon(Icons.warning_amber_rounded, color: Colors.orange),
+      icon: Icon(Icons.warning_amber_rounded, color: context.mc.accent),
       title: Text(tr('Credit limit se upar')),
       content: Text('$lines\n\n${tr('Owner se WhatsApp par approval maangein?')}'),
       actions: [

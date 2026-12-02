@@ -215,7 +215,7 @@ class _LockScreenState extends State<LockScreen> {
           : 'Is phone ka khata cloud par nahi hai. PIN hatane ke liye is phone ka khata mitana padega. Yeh wapas nahi aayega.')),
       actions: [
         TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Nahi'))),
-        FilledButton(style: synced ? null : FilledButton.styleFrom(backgroundColor: red), onPressed: () => Navigator.pop(c, true),
+        FilledButton(style: synced ? null : FilledButton.styleFrom(backgroundColor: context.mc.gaveBtn, foregroundColor: Colors.white), onPressed: () => Navigator.pop(c, true),
             child: Text(tr(synced ? 'Dobara login karein' : 'Khata mitakar kholo'))),
       ],
     ));
@@ -225,7 +225,7 @@ class _LockScreenState extends State<LockScreen> {
         title: Text(tr('Pakka? Saara khata mit jayega.')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Nahi'))),
-          FilledButton(style: FilledButton.styleFrom(backgroundColor: red), onPressed: () => Navigator.pop(c, true), child: Text(tr('Haan, mitao'))),
+          FilledButton(style: FilledButton.styleFrom(backgroundColor: context.mc.gaveBtn, foregroundColor: Colors.white), onPressed: () => Navigator.pop(c, true), child: Text(tr('Haan, mitao'))),
         ],
       ));
       if (sure != true) return;
@@ -246,7 +246,7 @@ class _LockScreenState extends State<LockScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: brand,
+        backgroundColor: brandDeep,
         body: SafeArea(
           child: PinPad(
             dark: true,
@@ -298,8 +298,8 @@ class _PinPadState extends State<PinPad> {
 
   @override
   Widget build(BuildContext context) {
-    final fg = widget.dark ? Colors.white : Colors.black87;
-    final sub = widget.dark ? Colors.white70 : Colors.black54;
+    final fg = widget.dark ? Colors.white : context.mc.ink;
+    final sub = widget.dark ? Colors.white70 : context.mc.muted;
     Widget key(String k, {Widget? child, VoidCallback? onTap, String? label}) => Semantics(
           button: true,
           label: label ?? k,
@@ -338,7 +338,7 @@ class _PinPadState extends State<PinPad> {
             SizedBox(
               height: 44,
               child: Center(child: Text(_error ?? '', textAlign: TextAlign.center,
-                  style: TextStyle(color: widget.dark ? const Color(0xFFFFD6D1) : red, fontWeight: FontWeight.w600))),
+                  style: TextStyle(color: widget.dark ? Color(0xFFFFD6D1) : context.mc.recv, fontWeight: FontWeight.w600))),
             ),
             for (final row in const [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9']])
               Row(mainAxisSize: MainAxisSize.min, children: [for (final k in row) key(k)]),
@@ -436,7 +436,7 @@ class _AppLockSettingsState extends State<AppLockSettings> {
     await appLock.setPin(pin);
     if (_bioReady && mounted) {
       final use = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
-        icon: const Icon(Icons.fingerprint, size: 40, color: brand),
+        icon: Icon(Icons.fingerprint, size: 40, color: brandDeep),
         title: Text(tr('Fingerprint se bhi kholein?')),
         actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Nahi'))), FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Haan')))],
       ));
@@ -495,7 +495,7 @@ class _AppLockSettingsState extends State<AppLockSettings> {
             Padding(
               padding: const EdgeInsets.all(16),
               child: Text(tr('PIN sirf is phone par rehta hai, kahin bheja nahi jata. Bhool gaye to WhatsApp se dobara login karna hoga: cloud backup ho to khata wapas aa jayega, warna is phone ka khata mitana padega.'),
-                  style: const TextStyle(color: Colors.black54, fontSize: 13)),
+                  style: TextStyle(color: context.mc.muted, fontSize: 13)),
             ),
           ]),
         ),

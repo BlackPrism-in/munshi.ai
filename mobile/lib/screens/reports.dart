@@ -9,6 +9,7 @@ import '../i18n.dart';
 import '../main.dart';
 import '../phase_c.dart';
 import '../store.dart';
+import '../ui.dart';
 import 'home.dart';
 
 /// Khatabook-style transaction report: any period, one party or all, Excel (CSV) export; plus GST sales register.
@@ -73,12 +74,12 @@ class _ReportsTabState extends State<ReportsTab> {
     final d = _data();
     double s(bool Function(Entry e, Party p) f) => d.rows.where((r) => f(r.$1, r.$2)).fold(0.0, (t, r) => t + r.$1.amount);
     final kpis = [
-      (tr('Udhaar diya'), s((e, p) => !p.isSupplier && e.delta > 0 && e.type != 'import_khata'), red),
-      (tr('Paise mile'), s((e, p) => !p.isSupplier && e.delta < 0), green),
-      (tr('Bikri (bills)'), d.bills.fold<double>(0, (t, x) => t + numOf(x['total'])), Colors.black87),
-      (tr('GST (bills)'), d.bills.fold<double>(0, (t, x) => t + numOf(x['cgst']) + numOf(x['sgst']) + numOf(x['igst'])), Colors.black87),
-      (tr('Maal liya'), s((e, p) => e.type == 'add_purchase'), Colors.black87),
-      (tr('Kharcha'), d.cash.where((c) => c['dir'] == 'out' && '${c['category'] ?? ''}'.isNotEmpty).fold<double>(0, (t, c) => t + numOf(c['amount'])), red),
+      (tr('Udhaar diya'), s((e, p) => !p.isSupplier && e.delta > 0 && e.type != 'import_khata'), context.mc.recv),
+      (tr('Paise mile'), s((e, p) => !p.isSupplier && e.delta < 0), context.mc.pay),
+      (tr('Bikri (bills)'), d.bills.fold<double>(0, (t, x) => t + numOf(x['total'])), context.mc.ink),
+      (tr('GST (bills)'), d.bills.fold<double>(0, (t, x) => t + numOf(x['cgst']) + numOf(x['sgst']) + numOf(x['igst'])), context.mc.ink),
+      (tr('Maal liya'), s((e, p) => e.type == 'add_purchase'), context.mc.ink),
+      (tr('Kharcha'), d.cash.where((c) => c['dir'] == 'out' && '${c['category'] ?? ''}'.isNotEmpty).fold<double>(0, (t, c) => t + numOf(c['amount'])), context.mc.recv),
     ];
     final parties = store.parties.entries.toList()..sort((a, b) => a.value.name.compareTo(b.value.name));
     final from = DateFormat('yyyy-MM-dd').format(_from), to = DateFormat('yyyy-MM-dd').format(_to);
@@ -102,16 +103,7 @@ class _ReportsTabState extends State<ReportsTab> {
         onChanged: (v) => setState(() => _party = v ?? ''),
       ),
       const SizedBox(height: 10),
-      GridView.count(
-        crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), childAspectRatio: 2.4, mainAxisSpacing: 8, crossAxisSpacing: 8,
-        children: [
-          for (final k in kpis)
-            Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-              Text(k.$1, style: const TextStyle(fontSize: 12, color: Colors.black54)),
-              Text(rupees(k.$2), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: k.$3)),
-            ]))),
-        ],
-      ),
+      StatGrid([for (final k in kpis) (k.$1, rupees(k.$2), k.$3)]),
       const SizedBox(height: 10),
       Wrap(spacing: 8, runSpacing: 8, children: [
         FilledButton.icon(icon: const Icon(Icons.table_view), label: Text(tr('Excel download')), onPressed: () => _shareCsv('munshi-report-$from-to-$to.csv', [
@@ -152,7 +144,7 @@ class _ReportsTabState extends State<ReportsTab> {
             dense: true,
             title: Text('${r.$2.name} · ${tr(labels[r.$1.type] ?? r.$1.type)}'),
             subtitle: Text(DateFormat('d MMM yyyy').format(DateTime.fromMillisecondsSinceEpoch(r.$1.t))),
-            trailing: Text(rupees(r.$1.delta), style: TextStyle(fontWeight: FontWeight.w800, color: r.$1.delta > 0 ? red : green)),
+            trailing: Text(rupees(r.$1.delta), style: TextStyle(fontWeight: FontWeight.w800, color: r.$1.delta > 0 ? context.mc.recv : context.mc.pay)),
           ),
         ),
       if (store.overdue.isNotEmpty) ...[
@@ -162,8 +154,8 @@ class _ReportsTabState extends State<ReportsTab> {
           Card(margin: const EdgeInsets.only(top: 8), child: ListTile(
             title: Text(p.name), subtitle: Text('${tr('due')} ${fmtDue(p.due)}'),
             trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-              Text(rupees(p.balance), style: const TextStyle(color: red, fontWeight: FontWeight.w800)),
-              IconButton(icon: const Icon(Icons.chat, color: Color(0xFF25D366)), onPressed: () => openWhatsApp(p.phone, store.reminderText(p))),
+              Text(rupees(p.balance), style: TextStyle(color: context.mc.recv, fontWeight: FontWeight.w800)),
+              IconButton(icon: Icon(Icons.chat, color: context.mc.wa), onPressed: () => openWhatsApp(p.phone, store.reminderText(p))),
             ]),
           )),
       ],

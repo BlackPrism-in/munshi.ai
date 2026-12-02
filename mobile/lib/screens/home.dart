@@ -20,6 +20,7 @@ import 'party.dart';
 import 'reports.dart';
 import '../sync.dart';
 import '../phase_c.dart';
+import '../ui.dart';
 
 Future<void> openWhatsApp(String phone, String text) async {
   final d = phone.replaceAll(RegExp(r'\D'), '');
@@ -61,7 +62,7 @@ class _HomeScreenState extends State<HomeScreen> {
       listenable: store,
       builder: (context, _) {
         final tabs = [
-          (DashboardTab(key: ValueKey(0)), NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: tr('Khata'))),
+          (DashboardTab(key: ValueKey(0), onReport: () => setState(() => _tab = 3)), NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: tr('Khata'))),
           if (store.has('bills')) (BillsTab(key: ValueKey(1)), NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: tr('Bills'))),
           if (store.has('cash')) (CashbookTab(key: ValueKey(2)), NavigationDestination(icon: Icon(Icons.account_balance_wallet_outlined), selectedIcon: Icon(Icons.account_balance_wallet), label: tr('Cashbook'))),
           (ReportsTab(key: ValueKey(3)), NavigationDestination(icon: Icon(Icons.bar_chart_outlined), selectedIcon: Icon(Icons.bar_chart), label: tr('Reports'))),
@@ -71,9 +72,11 @@ class _HomeScreenState extends State<HomeScreen> {
         final tab = tabs.indexWhere((t) => (t.$1.key as ValueKey<int>).value == _tab).clamp(0, tabs.length - 1);
         return Scaffold(
         appBar: AppBar(
+          toolbarHeight: 64,
+          titleSpacing: 16,
           title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(store.shopName, style: TextStyle(fontWeight: FontWeight.w700)),
-            Text(tr('Aapki awaaz, aapka hisaab'), style: TextStyle(fontSize: 12, color: Colors.white70)),
+            Text(store.shopName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -.3)),
+            Text(tr('Aapki awaaz, aapka hisaab'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w400, color: context.mc.muted)),
           ]),
         ),
         body: tabs[tab].$1,
@@ -90,7 +93,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
 // ---------------- Dashboard ----------------
 class DashboardTab extends StatefulWidget {
-  const DashboardTab({super.key});
+  const DashboardTab({super.key, this.onReport});
+  final VoidCallback? onReport;
   @override
   State<DashboardTab> createState() => _DashboardTabState();
 }
@@ -124,7 +128,6 @@ class _DashboardTabState extends State<DashboardTab> {
             'oldest' => a.value.lastT.compareTo(b.value.lastT),
             _ => b.value.lastT.compareTo(a.value.lastT),
           });
-    final t = Theme.of(context).textTheme;
 
     return Scaffold(
       floatingActionButton: FloatingActionButton.extended(
@@ -136,46 +139,47 @@ class _DashboardTabState extends State<DashboardTab> {
       body: ListView(padding: EdgeInsets.fromLTRB(12, 12, 12, 96), children: [
         if (!store.profileComplete)
           Card(
-            color: const Color(0xFFFFF3CD),
+            color: context.mc.accentSoft,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(rLg), side: BorderSide(color: context.mc.accent.withValues(alpha: .55))),
             margin: const EdgeInsets.only(bottom: 12),
-            child: ListTile(
-              leading: const Icon(Icons.storefront, color: brand),
-              title: Text(tr('Business profile adhoora hai.'), style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text(tr('Naam, business type aur GST jodiye.')),
-              trailing: FilledButton(
-                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SetupScreen(editing: true))),
-                child: Text(tr('Poora karein')),
-              ),
+            // Text first, button underneath: long Hindi/Bengali text never squeezes the button
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(Icons.storefront_outlined, color: context.mc.brand),
+                  const SizedBox(width: 10),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(tr('Business profile adhoora hai.'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Text(tr('Naam, business type aur GST jodiye.'), style: TextStyle(fontSize: 13, color: context.mc.muted)),
+                  ])),
+                ]),
+                const SizedBox(height: 10),
+                FilledButton(
+                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SetupScreen(editing: true))),
+                  child: Text(tr('Poora karein')),
+                ),
+              ]),
             ),
           ),
-        // Summary card (Khatabook: "You will get / You will give")
-        Card(
-          child: Padding(
-            padding: EdgeInsets.all(14),
-            child: Column(children: [
-              Row(children: [
-                Expanded(child: _sum(tr('Aapko milenge'), lang == 'en' ? '' : 'You will get', store.totalReceive, red)),
-                Container(width: 1, height: 44, color: Colors.black12),
-                Expanded(child: _sum(tr('Aapko dene hain'), lang == 'en' ? '' : 'You will give', store.totalPay, green)),
-              ]),
-              Divider(height: 20),
-              Row(children: [
-                Icon(Icons.warning_amber_rounded, size: 18, color: store.overdue.isEmpty ? Colors.grey : Colors.orange),
-                SizedBox(width: 6),
-                Expanded(child: Text('${store.overdue.length} ${tr('grahak ka due nikal gaya')} · ${tr('aaj mile')} ${rupees(store.gotSince(startOfDay()))}', style: t.bodySmall)),
-              ]),
-            ]),
-          ),
-        ),
-        SizedBox(height: 12),
-        // AI quick actions: what Khatabook doesn't have
+        // Money card: what customers owe you (red) and what you owe (green), with the split as a bar
+        MoneyHero(get: store.totalReceive, give: store.totalPay, onReport: widget.onReport),
+        const SizedBox(height: 12),
+        // Quick actions: only Speak is solid brand green
         Row(children: [
-          _quick(Icons.mic, 'Bolo', () => voiceEntry(context), primary: true),
-          _quick(Icons.receipt_long, 'Bill photo', () => photoEntry(context, khataPage: false)),
-          _quick(Icons.auto_stories, 'Khata photo', () => photoEntry(context, khataPage: true)),
-          _quick(Icons.keyboard, 'Type', () => textEntry(context)),
+          _quick(Icons.mic_none_rounded, 'Bolo', () => voiceEntry(context), primary: true),
+          _quick(Icons.receipt_long_outlined, 'Bill photo', () => photoEntry(context, khataPage: false)),
+          _quick(Icons.menu_book_outlined, 'Khata photo', () => photoEntry(context, khataPage: true)),
+          _quick(Icons.keyboard_alt_outlined, 'Type', () => textEntry(context)),
         ]),
-        SizedBox(height: 12),
+        const SizedBox(height: 12),
+        // Today's numbers as one strip
+        StatStrip([
+          (tr('Aaj udhaar diya'), rupees(store.gaveSince(startOfDay())), context.mc.recv),
+          (tr('Aaj paise mile'), rupees(store.gotSince(startOfDay())), context.mc.pay),
+          (tr('Overdue grahak'), '${store.overdue.length}', store.overdue.isEmpty ? null : context.mc.recv),
+        ]),
+        const SizedBox(height: 12),
         const CollectCard(),
         SegmentedButton<String>(
           segments: [
@@ -219,33 +223,40 @@ class _DashboardTabState extends State<DashboardTab> {
     );
   }
 
-  Widget _sum(String hi, String en, double v, Color c) => Column(children: [
-        Text(rupees(v), style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: c)),
-        Text(hi, style: TextStyle(fontWeight: FontWeight.w600)),
-        Text(en, style: TextStyle(fontSize: 11, color: Colors.black54)),
-      ]);
-
-  Widget _quick(IconData i, String label, VoidCallback onTap, {bool primary = false}) => Expanded(
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 3),
-          child: Material(
-            color: primary ? brand : Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(14),
-              onTap: onTap,
+  Widget _quick(IconData i, String label, VoidCallback onTap, {bool primary = false}) {
+    final c = context.mc;
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Material(
+          color: primary ? c.brand : c.surface,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(rLg), side: BorderSide(color: primary ? c.brand : c.line)),
+          child: InkWell(
+            customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(rLg)),
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 96),
               child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: Column(children: [
-                  Icon(i, color: primary ? Colors.white : brand, size: 26),
-                  SizedBox(height: 4),
-                  Text(tr(label), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: primary ? Colors.white : Colors.black87)),
+                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  primary
+                      ? Icon(i, color: c.onBrand, size: 30)
+                      : Container(
+                          width: 44, height: 44,
+                          decoration: BoxDecoration(color: c.brandSoft, borderRadius: BorderRadius.circular(rMd)),
+                          child: Icon(i, color: c.brand, size: 24),
+                        ),
+                  const SizedBox(height: 8),
+                  Text(tr(label), textAlign: TextAlign.center, maxLines: 2,
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: primary ? c.onBrand : c.ink)),
                 ]),
               ),
             ),
           ),
         ),
-      );
+      ),
+    );
+  }
 
   Widget _partyTile(BuildContext context, String key, Party p) {
     final (w, tone) = p.words;
@@ -254,18 +265,15 @@ class _DashboardTabState extends State<DashboardTab> {
       margin: EdgeInsets.only(bottom: 8),
       child: ListTile(
         onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PartyScreen(partyKey: key))),
-        leading: CircleAvatar(backgroundColor: brand.withValues(alpha: .12), child: Text(p.name.substring(0, 1).toUpperCase(), style: TextStyle(color: brand, fontWeight: FontWeight.w700))),
+        leading: Initials(p.name),
         title: Text(p.name, style: TextStyle(fontWeight: FontWeight.w600)),
         subtitle: Row(children: [
           Flexible(child: Text(last == null ? 'Nayi entry nahi' : '${tr(labels[last.type] ?? last.type)} · ${shortDate(last.t)}', overflow: TextOverflow.ellipsis)),
-          if (p.overdue)
-            Container(margin: EdgeInsets.only(left: 6), padding: EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                decoration: BoxDecoration(color: Colors.orange, borderRadius: BorderRadius.circular(8)),
-                child: Text(tr('due'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+          if (p.overdue) const DueChip(),
         ]),
         trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text(rupees(p.balance), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: tone > 0 ? red : tone < 0 ? green : Colors.black54)),
-          Text(tr(w), style: TextStyle(fontSize: 11)),
+          Text(rupees(p.balance), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: context.mc.tone(tone), fontFeatures: const [FontFeature.tabularFigures()])),
+          Text(tr(w), style: TextStyle(fontSize: 11, color: context.mc.muted)),
         ]),
       ),
     );
@@ -306,7 +314,7 @@ class _DashboardTabState extends State<DashboardTab> {
             Expanded(child: TextField(controller: open, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: tr('Opening balance ₹')))),
             const SizedBox(width: 8),
             Expanded(child: SegmentedButton<String>(
-              segments: [ButtonSegment(value: 'gave', label: Text(tr('Diye'), style: const TextStyle(color: red))), ButtonSegment(value: 'got', label: Text(tr('Mile'), style: const TextStyle(color: green)))],
+              segments: [ButtonSegment(value: 'gave', label: Text(tr('Diye'), style: TextStyle(color: context.mc.recv))), ButtonSegment(value: 'got', label: Text(tr('Mile'), style: TextStyle(color: context.mc.pay)))],
               selected: {dir},
               onSelectionChanged: (x) => set(() => dir = x.first),
             )),
@@ -359,7 +367,7 @@ class MoreTab extends StatelessWidget {
     return ListView(padding: EdgeInsets.all(12), children: [
       Card(
         child: ListTile(
-          leading: CircleAvatar(backgroundColor: brand, child: Icon(Icons.store, color: Colors.white)),
+          leading: CircleAvatar(backgroundColor: context.mc.brandTint, child: Icon(Icons.store, color: context.mc.brand)),
           title: Text(store.shopName, style: TextStyle(fontWeight: FontWeight.w700)),
           subtitle: Text('${store.owner.isEmpty ? '' : '${store.owner} · '}${store.phone ?? ''}'),
           trailing: Icon(Icons.edit),
@@ -378,7 +386,7 @@ class MoreTab extends StatelessWidget {
         ListTile(leading: const Icon(Icons.upload_file), title: Text(tr('Excel/CSV se grahak import')), subtitle: const Text('Name, Phone, Balance'),
             onTap: () => _import(context)),
         ListTile(leading: Icon(Icons.dataset_outlined), title: Text(tr('Demo data load karo')), onTap: () { store.loadSample(); _snack(context, 'Sample shop loaded'); }),
-        const CloudTile(),
+        CloudTile(key: ValueKey(lang)), // keyed by language: a const tile would keep its old-language text
         ListenableBuilder(
           listenable: appLock,
           builder: (context, _) => ListTile(
@@ -390,8 +398,8 @@ class MoreTab extends StatelessWidget {
           ),
         ),
         ListTile(
-          leading: Icon(Icons.delete_forever_outlined, color: red),
-          title: Text(tr('Saara data mitao'), style: TextStyle(color: red)),
+          leading: Icon(Icons.delete_forever_outlined, color: context.mc.recv),
+          title: Text(tr('Saara data mitao'), style: TextStyle(color: context.mc.recv)),
           onTap: () async {
             final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
               title: Text(tr('Saara khata mitayein?')), content: Text(tr('Yeh wapas nahi aayega.')),
@@ -400,7 +408,7 @@ class MoreTab extends StatelessWidget {
           },
         ),
         ListTile(leading: Icon(Icons.logout), title: Text(tr('Logout')), onTap: () => _logout(context)),
-        ListTile(leading: Icon(Icons.person_remove_outlined, color: red), title: Text(tr('Account delete karein'), style: TextStyle(color: red)), onTap: () => _deleteAccount(context)),
+        ListTile(leading: Icon(Icons.person_remove_outlined, color: context.mc.recv), title: Text(tr('Account delete karein'), style: TextStyle(color: context.mc.recv)), onTap: () => _deleteAccount(context)),
       ])),
     ]);
   }
@@ -429,7 +437,7 @@ class MoreTab extends StatelessWidget {
       title: Text(tr('Account delete karein?')),
       content: Text(tr('Aapka account, cloud backup aur is phone ka khata hamesha ke liye mit jayega. Yeh wapas nahi aayega.')),
       actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Nahi'))),
-        FilledButton(style: FilledButton.styleFrom(backgroundColor: red), onPressed: () => Navigator.pop(c, true), child: Text(tr('Delete')))]));
+        FilledButton(style: FilledButton.styleFrom(backgroundColor: context.mc.gaveBtn, foregroundColor: Colors.white), onPressed: () => Navigator.pop(c, true), child: Text(tr('Delete')))]));
     if (ok != true) return;
     try {
       await cloud.deleteAccount();
@@ -528,11 +536,11 @@ class CloudTile extends StatelessWidget {
         builder: (context, s, _) {
           final at = cloud.lastOk == 0 ? '' : DateFormat('d MMM, h:mm a').format(DateTime.fromMillisecondsSinceEpoch(cloud.lastOk));
           final (icon, color, text) = switch (s) {
-            SyncState.syncing => (Icons.cloud_sync_outlined, Colors.black54, tr('Backup ho raha hai...')),
-            SyncState.done => (Icons.cloud_done_outlined, green, '${tr('Cloud backup chalu')} · $at'),
-            SyncState.offline => (Icons.cloud_off_outlined, Colors.orange, '${tr('Offline - internet aate hi backup hoga')}${at.isEmpty ? '' : ' · $at'}'),
-            SyncState.error => (Icons.error_outline, red, tr('Backup nahi hua. Dobara login karein.')),
-            _ => (Icons.phone_android, Colors.black54, tr(cloud.enabled ? 'Login karke cloud backup chalu karein' : 'Data aapke phone par rehta hai')),
+            SyncState.syncing => (Icons.cloud_sync_outlined, context.mc.muted, tr('Backup ho raha hai...')),
+            SyncState.done => (Icons.cloud_done_outlined, context.mc.pay, '${tr('Cloud backup chalu')} · $at'),
+            SyncState.offline => (Icons.cloud_off_outlined, context.mc.accent, '${tr('Offline - internet aate hi backup hoga')}${at.isEmpty ? '' : ' · $at'}'),
+            SyncState.error => (Icons.error_outline, context.mc.recv, tr('Backup nahi hua. Dobara login karein.')),
+            _ => (Icons.phone_android, context.mc.muted, tr(cloud.enabled ? 'Login karke cloud backup chalu karein' : 'Data aapke phone par rehta hai')),
           };
           return ListTile(
             leading: Icon(icon, color: color),
@@ -551,27 +559,37 @@ class CollectCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final list = collections(limit: 4);
     if (list.isEmpty) return const SizedBox.shrink();
+    final mc = context.mc;
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 8, 6),
+        padding: const EdgeInsets.fromLTRB(16, 14, 12, 4),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            const Icon(Icons.campaign_outlined, color: brand, size: 20),
-            const SizedBox(width: 6),
-            Text(tr('Aaj kisse wasooli karein'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-          ]),
-          for (final c in list)
-            ListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              title: Text(c.party.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text('${c.why} · ⏰ ${hourText(c.hour)}${c.party.lang.isNotEmpty ? ' · ${langNames[c.party.lang] ?? c.party.lang}' : ''}'),
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PartyScreen(partyKey: c.key))),
-              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                Text(rupees(c.party.balance), style: const TextStyle(color: red, fontWeight: FontWeight.w800)),
-                IconButton(icon: const Icon(Icons.chat, color: Color(0xFF25D366)), tooltip: tr('Remind'), onPressed: () => remindNow(c.party)),
-              ]),
+          Text(tr('Aaj kisse wasooli karein'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+          const SizedBox(height: 4),
+          for (var i = 0; i < list.length; i++)
+            InkWell(
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PartyScreen(partyKey: list[i].key))),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                // hairline between rows, none after the last
+                decoration: BoxDecoration(border: i == list.length - 1 ? null : Border(bottom: BorderSide(color: mc.line))),
+                child: Row(children: [
+                  Initials(list[i].party.name, size: 36),
+                  const SizedBox(width: 12),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(list[i].party.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                    Text('${list[i].why} · ⏰ ${hourText(list[i].hour)}${list[i].party.lang.isNotEmpty ? ' · ${langNames[list[i].party.lang] ?? list[i].party.lang}' : ''}',
+                        maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: mc.muted)),
+                  ])),
+                  const SizedBox(width: 8),
+                  // amount over the Remind pill, so long Hindi labels still fit on a 320 px phone
+                  Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+                    Text(rupees(list[i].party.balance), style: TextStyle(color: mc.recv, fontWeight: FontWeight.w800, fontFeatures: const [FontFeature.tabularFigures()])),
+                    WaPill(onPressed: () => remindNow(list[i].party)),
+                  ]),
+                ]),
+              ),
             ),
         ]),
       ),

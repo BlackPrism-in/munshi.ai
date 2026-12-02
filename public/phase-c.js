@@ -76,7 +76,7 @@
   function renderCollections() {
     const el = $("#d-collect"); if (!el) return;
     const list = collections();
-    el.innerHTML = list.map(({ k, p, why, hour }) => `<li class="party-row" data-k="${esc(k)}"><div class="grow"><div class="party-name">${esc(p.name)}</div>
+    el.innerHTML = list.map(({ k, p, why, hour }) => `<li class="party-row" data-k="${esc(k)}"><span class="avatar">${esc(p.name.slice(0, 1).toUpperCase())}</span><div class="grow"><div class="party-name">${esc(p.name)}</div>
       <div class="party-sub">${esc(why)} · ⏰ ${esc(hourText(hour))}${p.lang ? ` · ${esc((I18N.langs || {})[p.lang] || p.lang)}` : ""}</div></div>
       <span class="amt recv">${inr(p.balance)}</span><a class="wa" target="_blank" rel="noopener" data-remind="${esc(k)}" href="${esc(window.MunshiApp.waLink(p, window.MunshiApp.waText(p)))}">${esc(tr("Remind"))}</a></li>`).join("");
     $("#d-collect-empty").hidden = list.length > 0;

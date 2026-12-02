@@ -116,10 +116,10 @@ Future<String?> _askBack(BuildContext context, String question, String said) asy
   final r = await showDialog<String>(
     context: context,
     builder: (d) => AlertDialog(
-      icon: const Icon(Icons.record_voice_over, color: brand),
+      icon: Icon(Icons.record_voice_over, color: context.mc.brand),
       title: Text(question),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (said.isNotEmpty) Text('"$said"', style: const TextStyle(color: Colors.black54, fontStyle: FontStyle.italic)),
+        if (said.isNotEmpty) Text('"$said"', style: TextStyle(color: context.mc.muted, fontStyle: FontStyle.italic)),
         const SizedBox(height: 10),
         TextField(controller: c, autofocus: false, decoration: InputDecoration(hintText: tr('Jawab likho'), suffixIcon: IconButton(icon: const Icon(Icons.send), onPressed: () => Navigator.pop(d, c.text.trim()))),
             onSubmitted: (v) => Navigator.pop(d, v.trim())),
@@ -204,7 +204,7 @@ class _ListenSheetState extends State<_ListenSheet> {
           const SizedBox(height: 20),
           GestureDetector(
             onTap: _on ? _done : () { setState(() => _error = null); _start(); },
-            child: CircleAvatar(radius: 44, backgroundColor: _on ? red : brand, child: Icon(_on ? Icons.stop_rounded : Icons.mic, size: 44, color: Colors.white)),
+            child: CircleAvatar(radius: 44, backgroundColor: _on ? context.mc.gaveBtn : context.mc.brand, child: Icon(_on ? Icons.stop_rounded : Icons.mic, size: 44, color: _on ? Colors.white : context.mc.onBrand)),
           ),
           const SizedBox(height: 10),
           Text(_on ? tr('bolne ke baad dabao') : ''),
@@ -293,7 +293,7 @@ class _ConfirmSheetState extends State<_ConfirmSheet> {
     final review = a['needs_review'] == true || numOf(a['confidence']) < 0.7;
     final shown = _fields.where((f) => f.$1 == 'party' || f.$1 == 'amount' || '${a[f.$1] ?? ''}'.isNotEmpty && '${a[f.$1]}' != '0');
     return Card(
-      color: review ? Color(0xFFFFF3CD) : null,
+      color: review ? context.mc.accentSoft : null,
       margin: EdgeInsets.only(bottom: 8),
       child: Padding(
         padding: EdgeInsets.all(10),

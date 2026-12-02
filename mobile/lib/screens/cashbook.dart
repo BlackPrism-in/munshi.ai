@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../i18n.dart';
 import '../main.dart';
 import '../store.dart';
+import '../ui.dart';
 
 const expenseCategories = ['Kiraya', 'Bijli-paani', 'Salary', 'Transport', 'Chai-nashta', 'Maal kharid', 'Marammat', 'Other'];
 
@@ -27,9 +28,9 @@ class _CashbookTabState extends State<CashbookTab> {
     final cout = today.where((c) => c['dir'] == 'out').fold<double>(0, (s, c) => s + numOf(c['amount']));
     return Scaffold(
       floatingActionButton: Row(mainAxisSize: MainAxisSize.min, children: [
-        FloatingActionButton.extended(heroTag: 'cin', backgroundColor: green, foregroundColor: Colors.white, onPressed: () => _add('in'), icon: const Icon(Icons.south_west), label: Text(tr('Aaya (In)'))),
+        FloatingActionButton.extended(heroTag: 'cin', backgroundColor: context.mc.gotBtn, foregroundColor: Colors.white, onPressed: () => _add('in'), icon: Icon(Icons.south_west), label: Text(tr('Aaya (In)'))),
         const SizedBox(width: 10),
-        FloatingActionButton.extended(heroTag: 'cout', backgroundColor: red, foregroundColor: Colors.white, onPressed: () => _add('out'), icon: const Icon(Icons.north_east), label: Text(tr('Gaya (Out)'))),
+        FloatingActionButton.extended(heroTag: 'cout', backgroundColor: context.mc.gaveBtn, foregroundColor: Colors.white, onPressed: () => _add('out'), icon: Icon(Icons.north_east), label: Text(tr('Gaya (Out)'))),
       ]),
       body: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 96), children: [
         Row(children: [
@@ -41,29 +42,26 @@ class _CashbookTabState extends State<CashbookTab> {
           )),
           IconButton(icon: const Icon(Icons.chevron_right), onPressed: DateUtils.isSameDay(_day, DateTime.now()) ? null : () => setState(() => _day = _day.add(const Duration(days: 1)))),
         ]),
-        GridView.count(
-          crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), childAspectRatio: 2.4, mainAxisSpacing: 8, crossAxisSpacing: 8,
-          children: [
-            _kpi(tr('Opening'), opening, Colors.black87),
-            _kpi(tr('Aaya (In)'), cin, green),
-            _kpi(tr('Gaya (Out)'), cout, red),
-            _kpi(tr('Closing'), opening + cin - cout, Colors.black87),
-          ],
-        ),
+        StatGrid([
+          (tr('Opening'), _amt(opening), null),
+          (tr('Aaya (In)'), _amt(cin), context.mc.pay),
+          (tr('Gaya (Out)'), _amt(cout), context.mc.recv),
+          (tr('Closing'), _amt(opening + cin - cout), null),
+        ]),
         const SizedBox(height: 10),
         if (today.isEmpty) Padding(padding: const EdgeInsets.all(24), child: Text(tr('Is din koi entry nahi.'), textAlign: TextAlign.center)),
         for (final c in today)
           Card(
             margin: const EdgeInsets.only(bottom: 6),
             child: ListTile(
-              leading: Icon(c['dir'] == 'in' ? Icons.south_west : Icons.north_east, color: c['dir'] == 'in' ? green : red),
+              leading: Icon(c['dir'] == 'in' ? Icons.south_west : Icons.north_east, color: c['dir'] == 'in' ? context.mc.pay : context.mc.recv),
               title: Text('${c['note'] ?? ''}'.isEmpty ? tr(c['dir'] == 'in' ? 'Cash aaya' : 'Cash gaya') : '${c['note']}'),
               subtitle: Text([
                 DateFormat('h:mm a').format(DateTime.fromMillisecondsSinceEpoch(c['t'] as int)),
                 if (c['mode'] == 'upi') 'UPI',
                 if ('${c['category'] ?? ''}'.isNotEmpty) '${tr('Kharcha')}: ${c['category']}',
               ].join(' · ')),
-              trailing: Text('${c['dir'] == 'in' ? '+' : '−'}${rupees(numOf(c['amount']))}', style: TextStyle(fontWeight: FontWeight.w800, color: c['dir'] == 'in' ? green : red)),
+              trailing: Text('${c['dir'] == 'in' ? '+' : '−'}${rupees(numOf(c['amount']))}', style: TextStyle(fontWeight: FontWeight.w800, color: c['dir'] == 'in' ? context.mc.pay : context.mc.recv)),
               onLongPress: c['ref'] != null ? null : () async {
                 final ok = await showDialog<bool>(context: context, builder: (dd) => AlertDialog(content: Text(tr('Entry delete karein?')),
                     actions: [TextButton(onPressed: () => Navigator.pop(dd, false), child: Text(tr('Nahi'))), FilledButton(onPressed: () => Navigator.pop(dd, true), child: Text(tr('Delete')))]));
@@ -75,10 +73,7 @@ class _CashbookTabState extends State<CashbookTab> {
     );
   }
 
-  Widget _kpi(String l, double v, Color c) => Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-        Text(l, style: const TextStyle(fontSize: 12, color: Colors.black54)),
-        Text('${v < 0 ? '−' : ''}${rupees(v)}', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: c)),
-      ])));
+  String _amt(double v) => '${v < 0 ? '−' : ''}${rupees(v)}';
 
   Future<void> _add(String dir) async {
     final amt = TextEditingController(), note = TextEditingController();
@@ -89,7 +84,7 @@ class _CashbookTabState extends State<CashbookTab> {
       builder: (c) => StatefulBuilder(builder: (c, set) => Padding(
         padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(c).viewInsets.bottom),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(tr(dir == 'in' ? 'Cash aaya' : 'Cash gaya'), style: Theme.of(c).textTheme.titleLarge?.copyWith(color: dir == 'in' ? green : red)),
+          Text(tr(dir == 'in' ? 'Cash aaya' : 'Cash gaya'), style: Theme.of(c).textTheme.titleLarge?.copyWith(color: dir == 'in' ? context.mc.pay : context.mc.recv)),
           const SizedBox(height: 10),
           TextField(controller: amt, autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true), style: const TextStyle(fontSize: 24), decoration: InputDecoration(prefixText: '₹ ', labelText: tr('Rakam'))),
           const SizedBox(height: 8),
@@ -102,7 +97,7 @@ class _CashbookTabState extends State<CashbookTab> {
             Wrap(spacing: 6, children: [for (final x in expenseCategories) ChoiceChip(label: Text(x), selected: cat == x, onSelected: (s) => set(() => cat = s ? x : ''))]),
           ],
           const SizedBox(height: 12),
-          FilledButton(style: FilledButton.styleFrom(backgroundColor: dir == 'in' ? green : red), onPressed: () => Navigator.pop(c, true), child: Text(tr('Save'))),
+          FilledButton(style: FilledButton.styleFrom(backgroundColor: dir == 'in' ? context.mc.pay : context.mc.recv), onPressed: () => Navigator.pop(c, true), child: Text(tr('Save'))),
         ]),
       )),
     );

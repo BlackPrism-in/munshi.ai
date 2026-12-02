@@ -5,6 +5,7 @@ import '../bill_pdf.dart';
 import '../i18n.dart';
 import '../main.dart';
 import '../store.dart';
+import '../ui.dart';
 import 'home.dart';
 
 const gstRates = [0.0, 0.25, 3.0, 5.0, 12.0, 18.0, 28.0, 40.0];
@@ -33,9 +34,9 @@ class _BillsTabState extends State<BillsTab> {
         label: Text(tr('+ Naya bill').replaceFirst('+ ', '')),
       ),
       body: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 96), children: [
-        Row(children: [
-          _kpi(tr('Is mahine ki bikri'), rupees(month.fold<double>(0, (s, b) => s + numOf(b['total'])))),
-          _kpi(tr('Is mahine GST'), rupees(month.fold<double>(0, (s, b) => s + numOf(b['cgst']) + numOf(b['sgst']) + numOf(b['igst'])))),
+        StatStrip([
+          (tr('Is mahine ki bikri'), rupees(month.fold<double>(0, (s, b) => s + numOf(b['total']))), null),
+          (tr('Is mahine GST'), rupees(month.fold<double>(0, (s, b) => s + numOf(b['cgst']) + numOf(b['sgst']) + numOf(b['igst']))), null),
         ]),
         const SizedBox(height: 10),
         Row(children: [
@@ -54,13 +55,6 @@ class _BillsTabState extends State<BillsTab> {
     );
   }
 
-  Widget _kpi(String l, String v) => Expanded(
-        child: Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(l, style: const TextStyle(fontSize: 12, color: Colors.black54)),
-          Text(v, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-        ]))),
-      );
-
   Widget _billTile(BuildContext context, Map<String, dynamic> b) {
     final cancelled = b['status'] == 'cancelled';
     final est = b['kind'] == 'estimate';
@@ -70,7 +64,7 @@ class _BillsTabState extends State<BillsTab> {
       child: Opacity(
         opacity: cancelled ? .55 : 1,
         child: ListTile(
-          leading: CircleAvatar(backgroundColor: brand.withValues(alpha: .12), child: Text(est ? 'E' : '₹', style: const TextStyle(color: brand, fontWeight: FontWeight.w800))),
+          leading: CircleAvatar(backgroundColor: context.mc.brand.withValues(alpha: .12), child: Text(est ? 'E' : '₹', style: TextStyle(color: context.mc.brand, fontWeight: FontWeight.w800))),
           title: Text('${b['no']} · ${'${b['party']}'.isEmpty ? tr('Cash grahak') : b['party']}', style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text('${DateFormat('d MMM').format(DateTime.fromMillisecondsSinceEpoch(b['t'] as int))} · $mode${cancelled ? ' · ${tr('Cancelled')}' : ''}'),
           trailing: Text(rupees(numOf(b['total'])), style: TextStyle(fontWeight: FontWeight.w800, decoration: cancelled ? TextDecoration.lineThrough : null)),
@@ -87,7 +81,7 @@ class _BillsTabState extends State<BillsTab> {
       builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
         ListTile(title: Text('${b['no']}', style: const TextStyle(fontWeight: FontWeight.w800)), subtitle: Text(rupees(numOf(b['total'])))),
         ListTile(leading: const Icon(Icons.picture_as_pdf), title: const Text('PDF share / print'), onTap: () { Navigator.pop(c); shareBillPdf(b); }),
-        ListTile(leading: const Icon(Icons.chat, color: Color(0xFF25D366)), title: const Text('WhatsApp'), onTap: () { Navigator.pop(c); _whatsapp(b); }),
+        ListTile(leading: Icon(Icons.chat, color: context.mc.wa), title: Text('WhatsApp'), onTap: () { Navigator.pop(c); _whatsapp(b); }),
         if (b['kind'] == 'estimate' && !cancelled)
           ListTile(leading: const Icon(Icons.receipt_long), title: Text(tr('Bill banao')), onTap: () {
             Navigator.pop(c);
@@ -95,7 +89,7 @@ class _BillsTabState extends State<BillsTab> {
             openBillEditor(context, 'invoice', from: copy);
           }),
         if (!cancelled)
-          ListTile(leading: const Icon(Icons.cancel_outlined, color: red), title: Text(tr('Cancel'), style: const TextStyle(color: red)), onTap: () async {
+          ListTile(leading: Icon(Icons.cancel_outlined, color: context.mc.recv), title: Text(tr('Cancel'), style: TextStyle(color: context.mc.recv)), onTap: () async {
             Navigator.pop(c);
             final ok = await showDialog<bool>(context: context, builder: (d) => AlertDialog(
               content: Text(tr('Yeh bill cancel karein? Udhaar aur stock wapas ho jayega.')),
@@ -275,7 +269,7 @@ class _BillEditorState extends State<BillEditor> {
           const Divider(),
           _row(tr('Kul'), rupees(numOf(c['total'])), big: true),
         ]))),
-        if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: const TextStyle(color: red))),
+        if (_error != null) Padding(padding: EdgeInsets.only(top: 8), child: Text(_error!, style: TextStyle(color: context.mc.recv))),
         const SizedBox(height: 12),
         FilledButton(onPressed: _save, style: FilledButton.styleFrom(padding: const EdgeInsets.all(14)), child: Text(tr('Save'))),
       ]),
@@ -309,7 +303,7 @@ class ItemsScreen extends StatelessWidget {
                       margin: const EdgeInsets.only(bottom: 8),
                       child: ListTile(
                         onTap: () => editItem(context, e.key),
-                        leading: CircleAvatar(backgroundColor: brand.withValues(alpha: .12), child: Text(e.value.name.substring(0, 1).toUpperCase(), style: const TextStyle(color: brand))),
+                        leading: CircleAvatar(backgroundColor: context.mc.brand.withValues(alpha: .12), child: Text(e.value.name.substring(0, 1).toUpperCase(), style: TextStyle(color: context.mc.brand))),
                         title: Text(e.value.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                         subtitle: Text([
                           if (e.value.price != null) '₹${e.value.price}/${e.value.unit.isEmpty ? 'pc' : e.value.unit}',
@@ -317,7 +311,7 @@ class ItemsScreen extends StatelessWidget {
                           if (e.value.hsn.isNotEmpty) 'HSN ${e.value.hsn}',
                         ].join(' · ').ifEmpty(tr('Price aur GST jodne ke liye dabayein'))),
                         trailing: Text('${_n(e.value.qty)} ${e.value.unit}${e.value.low ? '\n${tr('Kam hai — order karein').split(' — ').first}' : ''}',
-                            textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w800, color: e.value.low ? red : Colors.black87)),
+                            textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w800, color: e.value.low ? context.mc.recv : context.mc.ink)),
                       ),
                     ),
                 ]),

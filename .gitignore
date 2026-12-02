@@ -167,3 +167,5 @@ Munshi.apk
 node_modules
 mobile/build
 mobile/.dart_tool
+
+.superdesign/tmp/

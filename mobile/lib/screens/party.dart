@@ -30,7 +30,7 @@ class PartyScreen extends StatelessWidget {
             title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(p.name),
               Text('${tr(p.isSupplier ? 'Supplier' : 'Grahak')} · ${p.entries.length} ${tr('entries')}${p.due.isNotEmpty ? ' · ${tr('due')} ${fmtDue(p.due)}' : ''}',
-                  style: TextStyle(fontSize: 12, color: Colors.white70)),
+                  style: TextStyle(fontSize: 12, color: context.mc.muted)),
             ]),
             actions: [
               if (p.phone.isNotEmpty) IconButton(icon: Icon(Icons.call), onPressed: () => launchUrl(Uri.parse('tel:${p.phone}'))),
@@ -44,13 +44,13 @@ class PartyScreen extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
                     Expanded(child: Text(tr(w), style: TextStyle(fontSize: 14))),
-                    Text(rupees(p.balance), style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: tone > 0 ? red : tone < 0 ? green : Colors.black54)),
+                    Text(rupees(p.balance), style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: tone > 0 ? context.mc.recv : tone < 0 ? context.mc.pay : context.mc.muted)),
                   ]),
                   SizedBox(height: 10),
                   Wrap(spacing: 8, runSpacing: 8, children: [
                     if (p.balance > 0 && !p.isSupplier)
                       FilledButton.icon(
-                        style: FilledButton.styleFrom(backgroundColor: Color(0xFF25D366), foregroundColor: Colors.black),
+                        style: FilledButton.styleFrom(backgroundColor: context.mc.wa, foregroundColor: context.mc.onWa),
                         onPressed: () => p.phone.isEmpty ? _editPhone(context, p) : remindNow(p),
                         icon: Icon(Icons.chat, size: 18), label: Text(tr('Reminder')),
                       ),
@@ -60,20 +60,29 @@ class PartyScreen extends StatelessWidget {
                   ]),
                   const SizedBox(height: 8),
                   Row(children: [
-                    const Icon(Icons.translate, size: 18, color: Colors.black54),
+                    Icon(Icons.translate, size: 18, color: context.mc.muted),
                     const SizedBox(width: 6),
-                    DropdownButton<String>(
-                      value: p.lang,
-                      underline: const SizedBox.shrink(),
-                      items: [DropdownMenuItem(value: '', child: Text(tr('App jaisi'))), for (final l in langNames.entries) DropdownMenuItem(value: l.key, child: Text(l.value))],
-                      onChanged: (v) { p.lang = v ?? ''; store.save(); },
+                    // The dropdown takes the leftover width and shortens its label, so long words never push the row off screen
+                    Expanded(
+                      child: DropdownButton<String>(
+                        value: p.lang,
+                        isExpanded: true,
+                        underline: const SizedBox.shrink(),
+                        items: [
+                          DropdownMenuItem(value: '', child: Text(tr('App jaisi'), overflow: TextOverflow.ellipsis)),
+                          for (final l in langNames.entries) DropdownMenuItem(value: l.key, child: Text(l.value, overflow: TextOverflow.ellipsis)),
+                        ],
+                        onChanged: (v) { p.lang = v ?? ''; store.save(); },
+                      ),
                     ),
-                    const Spacer(),
                     if (!p.isSupplier)
-                      TextButton.icon(
-                        icon: Icon(Icons.speed, size: 18, color: p.overLimit ? red : null),
-                        label: Text(p.limit > 0 ? '${tr('limit')} ${rupees(p.limit)}' : tr('Credit limit'), style: TextStyle(color: p.overLimit ? red : null)),
-                        onPressed: () => _editLimit(context, p),
+                      Flexible(
+                        child: TextButton.icon(
+                          icon: Icon(Icons.speed, size: 18, color: p.overLimit ? context.mc.recv : null),
+                          label: Text(p.limit > 0 ? '${tr('limit')} ${rupees(p.limit)}' : tr('Credit limit'),
+                              overflow: TextOverflow.ellipsis, style: TextStyle(color: p.overLimit ? context.mc.recv : null)),
+                          onPressed: () => _editLimit(context, p),
+                        ),
                       ),
                   ]),
                 ]),
@@ -84,8 +93,8 @@ class PartyScreen extends StatelessWidget {
               padding: EdgeInsets.symmetric(horizontal: 4, vertical: 6),
               child: Row(children: [
                 Expanded(flex: 5, child: Text(tr('Entry'), style: TextStyle(fontWeight: FontWeight.w700))),
-                Expanded(flex: 3, child: Text(tr('Diye'), textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w700, color: red))),
-                Expanded(flex: 3, child: Text(tr('Mile'), textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w700, color: green))),
+                Expanded(flex: 3, child: Text(tr('Diye'), textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w700, color: context.mc.recv))),
+                Expanded(flex: 3, child: Text(tr('Mile'), textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w700, color: context.mc.pay))),
               ]),
             ),
             if (rows.isEmpty) Padding(padding: EdgeInsets.all(24), child: Text(tr('Koi entry nahi. Neeche Diye ya Mile dabao.'), textAlign: TextAlign.center)),
@@ -105,28 +114,28 @@ class PartyScreen extends StatelessWidget {
                           if (e.due.isNotEmpty) '${tr('due')} ${fmtDue(e.due)}',
                           'Bal ${rupees(bal)}',
                           'via ${e.source}',
-                        ].join(' · '), style: TextStyle(fontSize: 12, color: Colors.black54)),
+                        ].join(' · '), style: TextStyle(fontSize: 12, color: context.mc.muted)),
                       ])),
-                      Expanded(flex: 3, child: Text(e.delta > 0 ? rupees(e.delta) : '', textAlign: TextAlign.right, style: TextStyle(color: red, fontWeight: FontWeight.w700))),
-                      Expanded(flex: 3, child: Text(e.delta < 0 ? rupees(e.delta) : '', textAlign: TextAlign.right, style: TextStyle(color: green, fontWeight: FontWeight.w700))),
+                      Expanded(flex: 3, child: Text(e.delta > 0 ? rupees(e.delta) : '', textAlign: TextAlign.right, style: TextStyle(color: context.mc.recv, fontWeight: FontWeight.w700))),
+                      Expanded(flex: 3, child: Text(e.delta < 0 ? rupees(e.delta) : '', textAlign: TextAlign.right, style: TextStyle(color: context.mc.pay, fontWeight: FontWeight.w700))),
                     ]),
                   ),
                 ),
               ),
-            if (rows.isNotEmpty) Padding(padding: EdgeInsets.all(8), child: Text(tr('Entry delete karne ke liye dabaye rakhein'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black45))),
+            if (rows.isNotEmpty) Padding(padding: EdgeInsets.all(8), child: Text(tr('Entry delete karne ke liye dabaye rakhein'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: context.mc.muted))),
           ]),
           bottomNavigationBar: SafeArea(
             child: Padding(
               padding: EdgeInsets.fromLTRB(12, 8, 12, 12),
               child: Row(children: [
                 Expanded(child: FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: red, padding: EdgeInsets.all(16)),
+                  style: FilledButton.styleFrom(backgroundColor: context.mc.gaveBtn, foregroundColor: Colors.white, padding: EdgeInsets.all(16)),
                   onPressed: () => _entry(context, p, 'gave'),
                   child: Text('${tr(p.isSupplier ? 'Paise diye' : 'Udhaar diya')}\n${tr('(You gave)')}', textAlign: TextAlign.center),
                 )),
                 SizedBox(width: 10),
                 Expanded(child: FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: green, padding: EdgeInsets.all(16)),
+                  style: FilledButton.styleFrom(backgroundColor: context.mc.gotBtn, foregroundColor: Colors.white, padding: EdgeInsets.all(16)),
                   onPressed: () => _entry(context, p, 'got'),
                   child: Text('${tr(p.isSupplier ? 'Maal liya' : 'Paise mile')}\n${tr('(You got)')}', textAlign: TextAlign.center),
                 )),
@@ -148,7 +157,7 @@ class PartyScreen extends StatelessWidget {
         builder: (ctx, set) => Padding(
           padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('${tr(dir == 'gave' ? 'Diye' : 'Mile')} — ${p.name}', style: Theme.of(ctx).textTheme.titleLarge?.copyWith(color: dir == 'gave' ? red : green)),
+            Text('${tr(dir == 'gave' ? 'Diye' : 'Mile')} — ${p.name}', style: Theme.of(ctx).textTheme.titleLarge?.copyWith(color: dir == 'gave' ? context.mc.recv : context.mc.pay)),
             SizedBox(height: 12),
             TextField(controller: amt, autofocus: true, keyboardType: TextInputType.number, style: TextStyle(fontSize: 24),
                 decoration: InputDecoration(prefixText: '₹ ', labelText: tr('Rakam'))),
@@ -165,7 +174,7 @@ class PartyScreen extends StatelessWidget {
             ),
             SizedBox(height: 12),
             FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: dir == 'gave' ? red : green, padding: EdgeInsets.all(14)),
+              style: FilledButton.styleFrom(backgroundColor: dir == 'gave' ? context.mc.recv : context.mc.pay, padding: EdgeInsets.all(14)),
               onPressed: () => Navigator.pop(ctx, true),
               child: Text(tr('Save')),
             ),
@@ -189,7 +198,7 @@ class PartyScreen extends StatelessWidget {
     final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
       title: Text(tr('Entry delete karein?')),
       content: Text('${tr(labels[e.type] ?? e.type)} ${rupees(e.delta)} · ${shortDate(e.t)}\n${tr('Balance aur stock wapas ho jayega.')}'),
-      actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Nahi'))), FilledButton(style: FilledButton.styleFrom(backgroundColor: red), onPressed: () => Navigator.pop(c, true), child: Text(tr('Delete')))],
+      actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Nahi'))), FilledButton(style: FilledButton.styleFrom(backgroundColor: context.mc.gaveBtn, foregroundColor: Colors.white), onPressed: () => Navigator.pop(c, true), child: Text(tr('Delete')))],
     ));
     if (ok == true) await store.deleteEntry(p, e);
   }

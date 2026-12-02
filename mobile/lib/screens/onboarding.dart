@@ -17,7 +17,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   // Dark and light pages alternate: the round button takes the NEXT page's colour (the last one wraps to the
   // first), so this keeps every button visible against its page.
   static final _pages = [
-    (brand, Icons.translate_rounded, '', ''), // language
+    (brandDeep, Icons.translate_rounded, '', ''), // language
     (_cream, Icons.mic_rounded, 'ob1_title', 'ob1_text'),
     (_teal, Icons.receipt_long_rounded, 'ob2_title', 'ob2_text'),
     (_mint, Icons.chat_rounded, 'ob3_title', 'ob3_text'),
@@ -58,7 +58,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Color _fg(Color bg) => bg.computeLuminance() > .5 ? brand : Colors.white;
+  Color _fg(Color bg) => bg.computeLuminance() > .5 ? brandDeep : Colors.white;
 
   Widget _language(BuildContext context) {
     final t = Theme.of(context).textTheme;
@@ -84,8 +84,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     child: ListTile(
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       onTap: () => store.setLang(e.key),
-                      title: Text(e.value, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: e.key == lang ? brand : Colors.white)),
-                      trailing: e.key == lang ? const Icon(Icons.check_circle, color: brand) : null,
+                      title: Text(e.value, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: e.key == lang ? brandDeep : Colors.white)),
+                      trailing: e.key == lang ? Icon(Icons.check_circle, color: brandDeep) : null,
                     ),
                   ),
                 ),
@@ -129,7 +129,7 @@ Future<void> pickLanguage(BuildContext context) async {
             onPressed: () => Navigator.pop(c, e.key),
             child: Row(children: [
               Expanded(child: Text(e.value, style: const TextStyle(fontSize: 18))),
-              if (e.key == lang) const Icon(Icons.check, color: brand),
+              if (e.key == lang) Icon(Icons.check, color: brandDeep),
             ]),
           ),
       ],

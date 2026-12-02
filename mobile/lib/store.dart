@@ -582,8 +582,13 @@ class Store extends ChangeNotifier {
       _custEntries.where((e) => e.t >= from && (to == null || e.t < to) && e.delta < 0).fold(0.0, (s, e) => s + e.amount);
   List<Party> get overdue => parties.values.where((p) => p.overdue).toList();
 
+  /// Every reminder and statement ends with this line: the customer sees how the shop keeps its khata (ref=wa counts the visits).
+  static const shareUrl = 'https://munshi-mocha.vercel.app/?ref=wa';
+  String sentWith(String l) => i18n.tr('sent_with_munshi', l).replaceAll('{url}', shareUrl);
+
   String reminderText(Party p) {
     final l = p.lang;
+    final footer = '\n\n${sentWith(l)}';
     final shop = shopName.isEmpty ? i18n.tr('Munshi', l) : shopName;
     return i18n.tr('reminder_msg', l)
             .replaceAll('{name}', p.name)
@@ -594,7 +599,8 @@ class Store extends ChangeNotifier {
             .replaceAllMapped(RegExp('(${RegExp.escape(p.name)})\\s+(ji|जी)(?=[\\s,।.!]|\$)', caseSensitive: false),
                 (m) => RegExp(r'(\bji|जी)$', caseSensitive: false).hasMatch(p.name) ? p.name : m[0]!) +
         (shopPhone.isNotEmpty ? ' — $shopPhone' : '') +
-        (upi.isNotEmpty ? '\n${i18n.tr('UPI se pay karein', l)}: ${upiLink(p.balance, shopName)}' : '');
+        (upi.isNotEmpty ? '\n${i18n.tr('UPI se pay karein', l)}: ${upiLink(p.balance, shopName)}' : '') +
+        footer;
   }
 
   String statementText(Party p) {
@@ -602,7 +608,7 @@ class Store extends ChangeNotifier {
     final lines = rows.take(15).map((e) =>
         '${shortDate(e.t)}  ${e.delta > 0 ? 'Diye' : 'Mile'} ${rupees(e.delta)}${e.item.isNotEmpty ? ' (${e.item})' : ''}');
     return '*${shopName.isEmpty ? 'Khata' : shopName} — ${p.name}*\n${lines.join('\n')}\n\n'
-        '*${i18n.tr('Baaki')}: ${rupees(p.balance)}* (${i18n.tr(p.words.$1)})\n— Munshi se bheja gaya';
+        '*${i18n.tr('Baaki')}: ${rupees(p.balance)}* (${i18n.tr(p.words.$1)})\n\n${sentWith(p.lang)}';
   }
 
   void loadSample() {
