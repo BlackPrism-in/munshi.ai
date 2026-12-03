@@ -1,4 +1,4 @@
--- Munshi database (Supabase / Postgres). Run once in the Supabase SQL editor.
+-- Munshi database, part 1 (already applied in Supabase on 30 Nov 2026): sync document + usage limits.
 -- Only the Munshi server talks to these tables (with the service-role key); apps never connect directly.
 
 -- One row per user: the whole khata as JSON, with a revision number for safe concurrent updates.

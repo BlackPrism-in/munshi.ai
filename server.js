@@ -14,7 +14,7 @@ import { STT_ENABLED, transcribe, SttError } from "./lib/stt.js";
 import {
   GOOGLE_WEB_CLIENT_ID, WHATSAPP_ENABLED, OTP_DEV, verifyGoogle, requestOtp, verifyOtp, sessionToken, readSession,
 } from "./lib/auth.js";
-import { SYNC_ENABLED, getLedger, putLedger, deleteUser, bumpUsage } from "./lib/store.js";
+import { SYNC_ENABLED, getLedger, putLedger, deleteUser, bumpUsage, recordLogin, logReminder } from "./lib/store.js";
 import { MESSAGING, APP_URL, sendTemplate, reminderMessage } from "./lib/messaging.js";
 import { hmac, normPhone } from "./lib/auth.js";
 
@@ -119,6 +119,8 @@ app.post("/api/auth/otp/request", rateLimit, async (req, res) => {
 app.post("/api/auth/otp/verify", rateLimit, (req, res) => {
   try {
     const user = verifyOtp(req.body?.phone, req.body?.code, req.body?.challenge);
+    const ref = String(req.body?.ref || "").replace(/[^\w-]/g, "").slice(0, 32);
+    recordLogin(user.id, user.phone, refCode(user.id), ref);
     res.json({ token: sessionToken(user), phone: user.phone, user: { name: "", email: "" } });
   } catch (err) { fail(res, err); }
 });
@@ -205,6 +207,9 @@ app.put("/api/sync", requireUser, requireSync, rateLimit, async (req, res) => {
   } catch (err) { fail(res, err); }
 });
 
+// A shop's short public code for /get?ref=… (stored as users.ref_code)
+const refCode = (userId) => hmac(`ref:${userId}`).slice(0, 10);
+
 // ---------- Payment reminder from Munshi's WhatsApp number (growth loop: its button brings the customer to /get) ----------
 app.post("/api/remind", requireUser, rateLimit, async (req, res) => {
   if (!MESSAGING) return res.status(503).json({ error: "WhatsApp reminders are off.", code: "reminders_off" });
@@ -218,10 +223,11 @@ app.post("/api/remind", requireUser, rateLimit, async (req, res) => {
       return res.status(429).json({ error: "Aaj ke WhatsApp reminders ki seema poori. Apne WhatsApp se bhejiye.", code: "daily_limit" });
     }
     // ref: a short code for this shop, so a customer who installs Munshi from the button is credited to it
-    const ref = hmac(`ref:${req.user.sub}`).slice(0, 10);
+    const ref = refCode(req.user.sub);
     const m = reminderMessage({ name: b.name, shop: b.shop || "Munshi", amount, due: b.due, lang: String(b.lang || ""), ref });
     const out = await sendTemplate(to, m.template, m.lang, m.body, m.url);
     log("info", "reminder sent", { lang: m.lang, via: MESSAGING });
+    if (MESSAGING === "whatsapp") logReminder(req.user.sub, { toHash: hmac(`to:${to}`), template: m.template, lang: m.lang, messageId: out.id });
     res.json({ sent: true, id: out.id, lang: m.lang });
   } catch (err) { fail(res, err); }
 });
