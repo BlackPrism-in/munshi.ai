@@ -102,7 +102,7 @@
     return p.balance > 0 ? ["lene hain", "recv"] : p.balance < 0 ? ["advance mila", "pay"] : ["hisaab saaf", ""];
   }
   // Every reminder and statement ends with this line: the customer sees how the shop keeps its khata (ref=wa counts the visits)
-  const SHARE_URL = "https://munshi-mocha.vercel.app/?ref=wa";
+  const SHARE_URL = "https://munshi.blackprism.in/get?ref=wa";
   const sentWith = (L) => I18N.tr("sent_with_munshi", L).replace("{url}", SHARE_URL);
   function waText(p) {
     const L = p.lang || undefined; // the customer's own language, if set on their page
@@ -328,6 +328,25 @@
   $("#pv-lang").addEventListener("change", (e) => { db.parties[openParty].lang = e.target.value; save(); renderParty(); });
   $("#pv-limit").addEventListener("change", (e) => { db.parties[openParty].limit = Math.max(0, Number(e.target.value) || 0); save(); renderParty(); });
   $("#pv-remind").addEventListener("click", () => window.MunshiC?.markReminded(openParty));
+
+  // Remind buttons: when the server can send from Munshi's WhatsApp number (approved template whose "Get Munshi"
+  // button is the growth loop), send from there; otherwise, or if it fails, open the shop's own WhatsApp (the link).
+  document.addEventListener("click", async (e) => {
+    const a = e.target.closest("a.wa, #pv-remind");
+    if (!a || !window.MunshiConfig?.reminders || !window.MunshiCloud?.loggedIn()) return;
+    const k = a.dataset.remind || a.closest("[data-k]")?.dataset.k || (a.id === "pv-remind" ? openParty : null);
+    const p = k && db.parties[k];
+    if (!p || String(p.phone || "").replace(/\D/g, "").length < 10) return; // no number: let the link ask in WhatsApp
+    e.preventDefault();
+    try {
+      const d = dueOf(p);
+      const r = await fetch("api/remind", { method: "POST", headers: MunshiCloud.headers(), body: JSON.stringify({
+        phone: p.phone, name: p.name, shop: db.shop.name || "Munshi", amount: fmt(p.balance), due: d ? fmtDue(d) : "", lang: p.lang || I18N.lang }) });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "failed");
+      window.MunshiC?.markReminded(k);
+      toast(I18N.tr("Munshi ne WhatsApp par reminder bhej diya"));
+    } catch { window.open(a.href, "_blank", "noopener"); }
+  });
   $("#pv-share").addEventListener("click", async () => {
     const p = db.parties[openParty]; const text = statementText(p);
     if (navigator.share) { try { await navigator.share({ text }); return; } catch { /* fall through */ } }

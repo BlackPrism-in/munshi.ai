@@ -1246,6 +1246,13 @@
       "ne": "नमस्ते {name} जी, {shop} मा तपाईंको {amount} बाँकी छ{due}। कृपया छिटो तिर्नुहोला। धन्यवाद!",
       "mr": "नमस्कार {name} जी, {shop} मध्ये तुमची {amount} बाकी आहे{due}. कृपया लवकर जमा करा. धन्यवाद!"
     },
+    "Munshi ne WhatsApp par reminder bhej diya": {
+      "en": "Munshi sent the reminder on WhatsApp",
+      "hi": "Munshi ने WhatsApp पर रिमाइंडर भेज दिया",
+      "bn": "Munshi WhatsApp-এ রিমাইন্ডার পাঠিয়েছে",
+      "ne": "Munshi ले WhatsApp मा रिमाइन्डर पठायो",
+      "mr": "Munshi ने WhatsApp वर रिमाइंडर पाठवला"
+    },
     "sent_with_munshi": {
       "en": "Sent with Munshi · free digital khata: {url}",
       "hi": "Munshi से भेजा गया · मुफ़्त डिजिटल खाता: {url}",

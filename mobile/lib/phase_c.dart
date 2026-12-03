@@ -2,10 +2,12 @@
 // shop figures for voice questions, smart collections, credit limits with owner approval, GSTR-1 and purchase-GST exports.
 import 'package:flutter/material.dart';
 
+import 'api.dart';
 import 'i18n.dart';
 import 'main.dart';
 import 'screens/home.dart' show openWhatsApp;
 import 'store.dart';
+import 'sync.dart';
 
 const _day = 86400000;
 double _r2(num n) => (n * 100).round() / 100;
@@ -96,9 +98,23 @@ List<Collect> collections({int limit = 6}) {
   return list.take(limit).toList();
 }
 
-Future<void> remindNow(Party p) async {
+/// Payment reminder. When the server can send from Munshi's WhatsApp number (approved template with a
+/// "Get Munshi" button: the growth loop), it goes from there; otherwise, or if that fails, from the shop's own WhatsApp.
+Future<void> remindNow(Party p, [BuildContext? context]) async {
   p.reminded = DateTime.now().millisecondsSinceEpoch;
   await store.save();
+  if (cloud.reminders && store.token != null && p.phone.isNotEmpty) {
+    try {
+      await Api.post('/api/remind', {
+        'phone': p.phone, 'name': p.name, 'shop': store.shopName.isEmpty ? 'Munshi' : store.shopName,
+        'amount': rupees(p.balance), 'due': p.due.isNotEmpty ? fmtDue(p.due) : '', 'lang': p.lang.isNotEmpty ? p.lang : lang,
+      });
+      if (context != null && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Munshi ne WhatsApp par reminder bhej diya'))));
+      }
+      return;
+    } catch (_) { /* fall back to the shop's own WhatsApp */ }
+  }
   await openWhatsApp(p.phone, store.reminderText(p));
 }
 

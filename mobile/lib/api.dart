@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 /// Server URL. Debug on a USB phone: `adb reverse tcp:8080 tcp:8080` makes localhost reach the Mac.
-/// Release: `flutter build apk --dart-define=API_BASE=https://your-munshi-url`.
+/// Release: `flutter build apk --dart-define=API_BASE=https://api.munshi.blackprism.in`.
 const apiBase = String.fromEnvironment('API_BASE', defaultValue: 'http://localhost:8080');
 
 class ApiError implements Exception {

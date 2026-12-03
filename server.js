@@ -1,7 +1,8 @@
 // Munshi server: serves the web app and the API the web and Android apps use.
 //   AI (Claude)        lib/ai.js     voice transcripts / text / photos -> ledger actions, with follow-up questions
 //   Voice (Sarvam)     lib/stt.js    accurate speech-to-text for Indian languages (optional)
-//   Login              lib/auth.js   Google Sign-In (free); WhatsApp OTP when configured
+//   Login              lib/auth.js   WhatsApp OTP (Google Sign-In only if configured)
+//   WhatsApp messages  lib/messaging.js  approved templates from Munshi's number (payment reminders)
 //   Backup + limits    lib/store.js  Supabase (optional; falls back to per-instance memory for limits)
 // Stateless: runs on Render, Cloud Run, Vercel or any Docker host.
 import express from "express";
@@ -14,6 +15,8 @@ import {
   GOOGLE_WEB_CLIENT_ID, WHATSAPP_ENABLED, OTP_DEV, verifyGoogle, requestOtp, verifyOtp, sessionToken, readSession,
 } from "./lib/auth.js";
 import { SYNC_ENABLED, getLedger, putLedger, deleteUser, bumpUsage } from "./lib/store.js";
+import { MESSAGING, APP_URL, sendTemplate, reminderMessage } from "./lib/messaging.js";
+import { hmac, normPhone } from "./lib/auth.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 8080;
@@ -23,6 +26,8 @@ const RATE_LIMIT = Number(process.env.RATE_LIMIT_PER_MIN || 30);
 // Fair use per user per day (India time). Generous for a shop; stops runaway cost from one account.
 const DAILY_AI = Number(process.env.DAILY_AI_LIMIT || 300);
 const DAILY_STT_SECONDS = Number(process.env.DAILY_STT_SECONDS || 900);
+// Reminders sent from Munshi's WhatsApp number cost money per message: cap them per shop per day.
+const DAILY_REMINDERS = Number(process.env.DAILY_REMINDERS || 50);
 // Login is required for AI and voice in production (every request costs money).
 const AUTH_REQUIRED = process.env.AUTH_REQUIRED ? process.env.AUTH_REQUIRED === "1" : IS_PROD;
 const MOCK = !AI_ENABLED;
@@ -92,6 +97,8 @@ app.get("/api/config", (_req, res) => res.json({
   voice_audio: AUDIO_ENABLED, // send the recording to /api/parse; else use the device's speech-to-text
   accurate_voice: STT_ENABLED,
   sync: SYNC_ENABLED,
+  reminders: !!MESSAGING, // payment reminders can go from Munshi's own WhatsApp number
+  play_url: process.env.PLAY_STORE_URL || "", app_store_url: process.env.APP_STORE_URL || "",
 }));
 
 app.get("/api/health", (_req, res) => res.json({
@@ -197,6 +204,30 @@ app.put("/api/sync", requireUser, requireSync, rateLimit, async (req, res) => {
     res.status(409).json({ error: "Another device saved first.", code: "conflict", data: out.current?.data ?? null, rev: out.current?.rev ?? 0 });
   } catch (err) { fail(res, err); }
 });
+
+// ---------- Payment reminder from Munshi's WhatsApp number (growth loop: its button brings the customer to /get) ----------
+app.post("/api/remind", requireUser, rateLimit, async (req, res) => {
+  if (!MESSAGING) return res.status(503).json({ error: "WhatsApp reminders are off.", code: "reminders_off" });
+  const b = req.body || {};
+  const to = normPhone(b.phone);
+  if (!to) return res.status(400).json({ error: "Grahak ka 10 digit mobile number daaliye." });
+  const amount = String(b.amount || "").trim();
+  if (!b.name || !amount) return res.status(400).json({ error: "Naam aur baaki raashi chahiye." });
+  try {
+    if ((await bumpUsage(req.user.sub, "wa", 1)) > DAILY_REMINDERS) {
+      return res.status(429).json({ error: "Aaj ke WhatsApp reminders ki seema poori. Apne WhatsApp se bhejiye.", code: "daily_limit" });
+    }
+    // ref: a short code for this shop, so a customer who installs Munshi from the button is credited to it
+    const ref = hmac(`ref:${req.user.sub}`).slice(0, 10);
+    const m = reminderMessage({ name: b.name, shop: b.shop || "Munshi", amount, due: b.due, lang: String(b.lang || ""), ref });
+    const out = await sendTemplate(to, m.template, m.lang, m.body, m.url);
+    log("info", "reminder sent", { lang: m.lang, via: MESSAGING });
+    res.json({ sent: true, id: out.id, lang: m.lang });
+  } catch (err) { fail(res, err); }
+});
+
+// Landing for links in reminders: sends phones to the app store (once listed), others to the web app.
+app.get("/get", (_req, res) => res.sendFile(path.join(__dirname, "public", "get.html")));
 
 // ---------- Account deletion (Play Store requirement) ----------
 app.delete("/api/account", requireUser, async (req, res) => {

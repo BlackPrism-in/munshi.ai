@@ -128,13 +128,26 @@ Shop sends a reminder on WhatsApp
 
 The web app stays as the fallback (a laptop, or a phone where the shop won't install). The goal of every link is **an installed mobile app**, because that is where voice entry, offline use and daily habit live.
 
-What exists today: the reminder and statement end with `https://munshi-mocha.vercel.app/?ref=wa` (web, Android). There is **no iOS app yet** (`mobile/` has no `ios/` folder), no Play Store listing linked from the page, and the link opens the web app, not a store.
+### Two routes for the reminder (same loop)
+
+| Route | Sent from | Cost | Loop link | When |
+|---|---|---|---|---|
+| **Shop's own WhatsApp** (default) | The shop's number, via a ready-typed message | Free | Text line "Sent with Munshi · free digital khata: …/get?ref=wa" | Always available |
+| **Munshi's WhatsApp number** | BlackPrism +91 70014 41439, approved template `munshi_payment_reminder` (en, hi) | Paid per utility conversation | Footer "Sent with Munshi…" and a **Get Munshi** button to `/get?ref=<shop code>` | After the template is approved and `MESSAGING_PROVIDER=whatsapp`; shop logged in; falls back to the free route on any error |
+
+The template route is the stronger loop: the customer sees a clean business message with a tappable button, and the `ref` code tells you which shop brought each new shop. Template text, rules and settings: [whatsapp-templates.md](whatsapp-templates.md). Constraints: 250 business-initiated conversations a day until BlackPrism's business verification completes; customer consent (keep the free route as default for new shops).
+
+What exists today: the reminder and statement end with `https://munshi.blackprism.in/?ref=wa` (web, Android). There is **no iOS app yet** (`mobile/` has no `ios/` folder), no Play Store listing linked from the page, and the link opens the web app, not a store.
 
 ## 7. Checklist: what to do, in order
 
 ### Phase 0a: build the WhatsApp → app loop (2–3 weeks)
 - [x] Add a "Sent with Munshi" line and link to every reminder and statement, in the customer's language (done: `SHARE_URL` in `public/app.js`, `Store.shareUrl` in `mobile/lib/store.dart`)
-- [ ] **A `/get` page that sends each phone to the right store.** Android → Play Store listing, iPhone → App Store listing, desktop → web app with QR code. Point `SHARE_URL` at `/get?ref=wa`.
+- [x] **A `/get` page** (`public/get.html`): keeps the shop's `ref`, sends Android to the Play Store and iPhone to the App Store once `PLAY_STORE_URL` / `APP_STORE_URL` are set, otherwise opens the web app. `SHARE_URL` now points at `/get?ref=wa`.
+- [x] **Reminder from Munshi's WhatsApp number** (`POST /api/remind`, `lib/messaging.js`), built like PrismGo's messenger; web and Android use it when it's on and fall back to the shop's WhatsApp
+- [ ] **Submit `munshi_payment_reminder`** (Utility, English + Hindi) in WhatsApp Manager; text in [whatsapp-templates.md](whatsapp-templates.md)
+- [ ] Create system user `munshi-api` with the BlackPrism WhatsApp account; put its token and the settings in Render (munshi → Environment)
+- [ ] Finish Meta business verification (lifts the 250/day limit to 2,000)
 - [ ] **Publish the Android app on Google Play** with a Hindi listing, voice-entry screenshots and a 15-second video (one-time developer fee, about US$25)
 - [ ] **Build the iOS app.** Add the iOS target to the Flutter project (`flutter create --platforms=ios .` in `mobile/`), check mic, camera and speech permissions, Google sign-in and WhatsApp opening on an iPhone, then publish on the App Store (Apple Developer Program, about US$99 a year)
 - [ ] **Open the app straight from the link when it's already installed:** Android App Links (`assetlinks.json` on the domain plus an intent filter) and iOS Universal Links (`apple-app-site-association` plus Associated Domains). Don't use Firebase Dynamic Links: Google shut it down in August 2025.

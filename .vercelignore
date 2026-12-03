@@ -5,3 +5,13 @@ node_modules
 Dockerfile
 .env.local
 .vercel
+server.js
+lib
+scripts
+supabase
+package.json
+package-lock.json
+node_modules.nosync
+render.yaml
+docs
+Munshi.apk

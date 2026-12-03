@@ -13,6 +13,7 @@ enum SyncState { off, idle, syncing, done, offline, error }
 class CloudSync {
   final state = ValueNotifier<SyncState>(SyncState.off);
   bool enabled = false; // server has a database configured
+  bool reminders = false; // server can send payment reminders from Munshi's WhatsApp number
   int lastOk = 0;
   int _rev = 0;
   Timer? _timer;
@@ -30,6 +31,7 @@ class CloudSync {
     try {
       final c = await Api.config();
       enabled = c['sync'] == true;
+      reminders = c['reminders'] == true;
     } catch (_) {
       state.value = SyncState.offline;
       return;

@@ -94,8 +94,8 @@ Microphone and camera need `localhost` or HTTPS.
 
 ## Live
 
-- Web app: https://munshi-mocha.vercel.app (Vercel, free)
-- Render: one click with the `render.yaml` Blueprint (Dashboard → New → Blueprint → this repo, paste `ANTHROPIC_API_KEY`)
+- Web app: https://munshi.blackprism.in, on Vercel as a static site (`vercel.json`); it forwards `/api/*` to the API.
+- API: https://api.munshi.blackprism.in, on Render (service `munshi`, Blueprint `render.yaml`, deploys on every push to `main`). Secrets live in Render → munshi → Environment. The Android app calls it directly (`--dart-define=API_BASE=https://api.munshi.blackprism.in`).
 
 ## AI
 

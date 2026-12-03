@@ -583,7 +583,7 @@ class Store extends ChangeNotifier {
   List<Party> get overdue => parties.values.where((p) => p.overdue).toList();
 
   /// Every reminder and statement ends with this line: the customer sees how the shop keeps its khata (ref=wa counts the visits).
-  static const shareUrl = 'https://munshi-mocha.vercel.app/?ref=wa';
+  static const shareUrl = 'https://munshi.blackprism.in/get?ref=wa';
   String sentWith(String l) => i18n.tr('sent_with_munshi', l).replaceAll('{url}', shareUrl);
 
   String reminderText(Party p) {

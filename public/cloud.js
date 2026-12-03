@@ -185,6 +185,7 @@
 
   window.MunshiCloud = {
     headers, schedulePush, pull, showLogin, logout,
+    loggedIn: () => !!get(TOKEN),
     /** Call after an API 401: asks the user to log in. */
     needLogin: () => showLogin("Login karein, phir dobara koshish karein."),
   };

@@ -1,30 +1,45 @@
-# Render Blueprint (free plan). Dashboard -> munshi -> Environment holds the secret values.
+# Render Blueprint: Munshi's API (https://api.munshi.blackprism.in).
+# The web pages are on Vercel (vercel.json), which forwards /api/* here.
+# Values marked `sync: false` are secrets: set them in Render -> munshi -> Environment, never in this file.
+# See docs/whatsapp-templates.md for the WhatsApp settings.
 services:
   - type: web
     name: munshi
     runtime: node
-    plan: free
+    plan: free                   # free sleeps after ~15 min idle (first request then waits ~50 s); Starter keeps it awake
     region: singapore
     buildCommand: npm ci --omit=dev
     startCommand: node server.js
     healthCheckPath: /api/health
-    autoDeploy: true
+    autoDeploy: true             # every push to main deploys
+    domains:
+      - api.munshi.blackprism.in
     envVars:
       - key: NODE_VERSION
         value: "22"
       - key: NODE_ENV
-        value: production        # turns on: login required for AI, no on-screen login codes
+        value: production        # login required for AI; no on-screen login codes
       - key: AI_PROVIDER
-        value: gemini
-      - key: GEMINI_API_KEY
-        sync: false              # paste in the Render dashboard
+        value: anthropic
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: APP_URL
+        value: https://munshi.blackprism.in
+      - key: DAILY_AI_LIMIT
+        value: "300"
+      # Login by WhatsApp code (BlackPrism WhatsApp account, template login_code)
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        value: "1267308809792402"
+      - key: WHATSAPP_ACCESS_TOKEN
+        sync: false              # permanent token of the munshi-api system user
+      - key: WHATSAPP_OTP_TEMPLATE
+        value: login_code
+      # Cloud backup (optional)
       - key: SUPABASE_URL
         value: https://neqcnflksnejrtvhyqbj.supabase.co
       - key: SUPABASE_SERVICE_ROLE_KEY
-        sync: false              # paste in the Render dashboard (Supabase -> Project Settings -> API keys -> secret)
-      - key: GOOGLE_CLIENT_IDS
-        sync: false              # web client ID first, then the Android client ID, comma-separated
-      - key: AUTH_SECRET
-        generateValue: true
-      - key: DAILY_AI_LIMIT
-        value: "300"
+        sync: false
+      # After munshi_payment_reminder is approved, add in the dashboard:
+      # MESSAGING_PROVIDER=whatsapp, WHATSAPP_REMINDER_LANGS=en,hi, DAILY_REMINDERS=50

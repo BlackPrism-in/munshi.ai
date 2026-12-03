@@ -51,7 +51,7 @@ class PartyScreen extends StatelessWidget {
                     if (p.balance > 0 && !p.isSupplier)
                       FilledButton.icon(
                         style: FilledButton.styleFrom(backgroundColor: context.mc.wa, foregroundColor: context.mc.onWa),
-                        onPressed: () => p.phone.isEmpty ? _editPhone(context, p) : remindNow(p),
+                        onPressed: () => p.phone.isEmpty ? _editPhone(context, p) : remindNow(p, context),
                         icon: Icon(Icons.chat, size: 18), label: Text(tr('Reminder')),
                       ),
                     OutlinedButton.icon(onPressed: () => openWhatsApp(p.phone, store.statementText(p)), icon: Icon(Icons.share, size: 18), label: Text(tr('Statement'))),

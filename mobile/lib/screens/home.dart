@@ -586,7 +586,7 @@ class CollectCard extends StatelessWidget {
                   // amount over the Remind pill, so long Hindi labels still fit on a 320 px phone
                   Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
                     Text(rupees(list[i].party.balance), style: TextStyle(color: mc.recv, fontWeight: FontWeight.w800, fontFeatures: const [FontFeature.tabularFigures()])),
-                    WaPill(onPressed: () => remindNow(list[i].party)),
+                    WaPill(onPressed: () => remindNow(list[i].party, context)),
                   ]),
                 ]),
               ),
