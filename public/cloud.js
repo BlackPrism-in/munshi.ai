@@ -114,7 +114,8 @@
     if (!el) return;
     el.hidden = false;
     document.getElementById("login-reason").textContent = reason ? tr(reason) : "";
-    const can = config.login?.whatsapp || config.login?.dev_otp;
+    document.getElementById("consent").checked = !!get(CONSENT); // ticked only if this person agreed before
+    const can =config.login?.whatsapp || config.login?.dev_otp;
     document.getElementById("otp-form").hidden = !can;
     document.getElementById("login-unavailable").hidden = !!can;
     step("phone");

@@ -12,9 +12,9 @@ import { log, IS_PROD } from "./lib/util.js";
 import { AI_ENABLED, AUDIO_ENABLED, MODELS, parseEntry, mockResult } from "./lib/ai.js";
 import { STT_ENABLED, transcribe, SttError } from "./lib/stt.js";
 import {
-  GOOGLE_WEB_CLIENT_ID, WHATSAPP_ENABLED, OTP_DEV, verifyGoogle, requestOtp, verifyOtp, sessionToken, readSession,
+  GOOGLE_WEB_CLIENT_ID, WHATSAPP_ENABLED, OTP_DEV, verifyGoogle, requestOtp, verifyOtp, sessionToken, readSession, SESSION_TTL_MS,
 } from "./lib/auth.js";
-import { SYNC_ENABLED, getLedger, putLedger, deleteUser, bumpUsage, recordLogin, logReminder } from "./lib/store.js";
+import { SYNC_ENABLED, getLedger, putLedger, deleteUser, userCreatedAt, bumpUsage, recordLogin, logReminder } from "./lib/store.js";
 import { MESSAGING, APP_URL, sendTemplate, reminderMessage } from "./lib/messaging.js";
 import { hmac, normPhone } from "./lib/auth.js";
 
@@ -70,8 +70,32 @@ function auth(req, _res, next) {
   req.user = readSession((req.get("authorization") || "").replace(/^Bearer\s+/i, ""));
   next();
 }
-function requireUser(req, res, next) {
-  if (!req.user) return res.status(401).json({ error: "Login karein.", code: "login_required" });
+// A session stays signed for 30 days, so after the account is deleted its other sessions must be refused here:
+// otherwise their next backup would recreate the account. A session is valid only if the users row exists and was
+// created before the session was issued (a sign-up again after deletion doesn't revive old sessions).
+// Each user's created_at is cached for 10 minutes; deleting the account clears it at once.
+const accounts = new Map(); // user id -> { createdAt, checkedAt }
+const SKEW_MS = 5_000; // server vs database clock (both NTP-synced)
+async function sessionValid(session) {
+  if (!SYNC_ENABLED) return true;
+  const issuedAt = session.iat || session.exp - SESSION_TTL_MS;
+  let a = accounts.get(session.sub);
+  if (!a || Date.now() - a.checkedAt > 600_000) {
+    try {
+      a = { createdAt: await userCreatedAt(session.sub), checkedAt: Date.now() };
+    } catch (err) {
+      log("warn", "account check failed", { err: err.message.slice(0, 200) }); // don't lock people out when the database is down
+      return true;
+    }
+    if (a.createdAt === null) return false; // not cached: a new login will create the row
+    accounts.set(session.sub, a);
+  }
+  return a.createdAt <= issuedAt + SKEW_MS;
+}
+async function requireUser(req, res, next) {
+  if (!req.user || !(await sessionValid(req.user))) {
+    return res.status(401).json({ error: "Login karein.", code: "login_required" });
+  }
   next();
 }
 const maybeRequireUser = (req, res, next) => (AUTH_REQUIRED ? requireUser(req, res, next) : next());
@@ -240,6 +264,7 @@ app.get("/get", (_req, res) => res.sendFile(path.join(__dirname, "public", "get.
 app.delete("/api/account", requireUser, async (req, res) => {
   try {
     if (SYNC_ENABLED) await deleteUser(req.user.sub);
+    accounts.delete(req.user.sub);
     log("info", "account deleted", { user: req.user.sub.slice(0, 6) + "…" });
     res.json({ deleted: true });
   } catch (err) { fail(res, err); }

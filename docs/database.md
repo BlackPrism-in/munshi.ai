@@ -40,7 +40,9 @@ Every user-owned row leads back to `users`, and every link deletes on cascade. `
 - `referred_by`: the ref code of the shop whose reminder brought this user. It is set only on the first login, and only for a real code.
 - `created_at`, `last_login_at`.
 
-The API calls `record_login()` after every successful login (WhatsApp or Google) and waits for it before returning the session. The login request may carry `ref`.
+The API calls `record_login()` after every successful login (WhatsApp or Google) and waits for it before returning the session; if it fails, the login fails. The login request may carry `ref`.
+
+A session is accepted only while its `users` row exists and was created before the session was issued. So after `DELETE /api/account`, the account's sessions on other devices get 401 and can't recreate it with a backup, even if the same number signs up again.
 
 **reminders** (payment reminders sent from Munshi's WhatsApp number). Columns: `user_id`, `to_hash`, `template`, `lang`, `wa_message_id`, `sent_at`. `to_hash` is an HMAC of the customer's number, so repeat reminders can be counted without storing the number. Reminders a shop sends from its own WhatsApp aren't logged.
 

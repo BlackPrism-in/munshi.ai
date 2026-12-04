@@ -90,6 +90,9 @@ Microphone and camera need `localhost` or HTTPS.
 | `PER_MODEL_TIMEOUT_MS` | `12000` | Time allowed per model before falling back |
 | `PORT` | `8080` | Port to listen on |
 | `RATE_LIMIT_PER_MIN` | `30` | AI requests per IP per minute |
+| `OTP_HOURLY_CAP` | `60` | WhatsApp login codes sent per hour, all users together (each is a paid message) |
+| `OTP_DAILY_CAP` | `200` | WhatsApp login codes sent per day, all users together (keep it under Meta's daily tier) |
+| `OTP_PHONE_DAILY_CAP` | `8` | Login codes per phone number per day (also 3 per 10 minutes) |
 | `MOCK` | — | `1` = canned answers, no key needed |
 
 ## Live

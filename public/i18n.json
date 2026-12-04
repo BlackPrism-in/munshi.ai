@@ -3016,6 +3016,20 @@
       "bn": "পাঠানো হচ্ছে…",
       "ne": "पठाउँदै…",
       "mr": "पाठवत आहोत…"
+    },
+    "Main Terms aur Privacy policy se sehmat hoon. Meri awaaz, photo aur entries AI ko samajhne ke liye bheji jayengi, aur mera khata backup ke liye save hoga.": {
+      "en": "I agree to the Terms and Privacy policy. My voice, photos and entries will be sent to AI to understand them, and my khata will be saved for backup.",
+      "hi": "मैं Terms और Privacy policy से सहमत हूँ। मेरी आवाज़, फ़ोटो और एंट्री AI को समझने के लिए भेजी जाएँगी, और मेरा खाता बैकअप के लिए सेव होगा।",
+      "bn": "আমি Terms ও Privacy policy-তে সম্মত। আমার কণ্ঠস্বর, ছবি ও এন্ট্রি বোঝার জন্য AI-কে পাঠানো হবে, এবং আমার খাতা ব্যাকআপের জন্য সেভ হবে।",
+      "ne": "म Terms र Privacy policy मा सहमत छु। मेरो आवाज, फोटो र प्रविष्टिहरू बुझ्न AI लाई पठाइनेछ, र मेरो खाता ब्याकअपका लागि सेभ हुनेछ।",
+      "mr": "मी Terms आणि Privacy policy शी सहमत आहे. माझा आवाज, फोटो आणि नोंदी समजण्यासाठी AI ला पाठवल्या जातील, आणि माझे खाते बॅकअपसाठी सेव्ह होईल."
+    },
+    "Aage badhne ke liye sehmati par tick karein.": {
+      "en": "Tick the agreement to continue.",
+      "hi": "आगे बढ़ने के लिए सहमति पर टिक करें।",
+      "bn": "এগোতে সম্মতিতে টিক দিন।",
+      "ne": "अगाडि बढ्न सहमतिमा टिक गर्नुस्।",
+      "mr": "पुढे जाण्यासाठी संमतीवर टिक करा."
     }
   },
   "voice": {

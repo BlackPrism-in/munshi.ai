@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
 import '../i18n.dart';
@@ -20,9 +21,11 @@ class _LoginScreenState extends State<LoginScreen> {
   final _code = TextEditingController();
   String? _sentTo, _devCode, _error, _challenge;
   bool _busy = false;
+  bool _agreed = false; // the person must tick consent before a code is sent (DPDP: no pre-ticked consent)
 
   Future<void> _send() async {
     final digits = _phone.text.replaceAll(RegExp(r'\D'), '');
+    if (!_agreed) return setState(() => _error = tr('Aage badhne ke liye sehmati par tick karein.'));
     if (digits.length != 10) return setState(() => _error = '10 digit mobile number daaliye');
     setState(() { _busy = true; _error = null; });
     try {
@@ -48,6 +51,9 @@ class _LoginScreenState extends State<LoginScreen> {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  Future<void> _open(String page) =>
+      launchUrl(Uri.parse('https://munshi.blackprism.in/$page'), mode: LaunchMode.externalApplication);
 
   @override
   Widget build(BuildContext context) {
@@ -78,7 +84,21 @@ class _LoginScreenState extends State<LoginScreen> {
                         helperText: tr('WhatsApp par 6 digit ka code aayega'), counterText: ''),
                     onSubmitted: (_) => _send(),
                   ),
-                  SizedBox(height: 16),
+                  SizedBox(height: 8),
+                  CheckboxListTile(
+                    value: _agreed,
+                    onChanged: _busy ? null : (v) => setState(() => _agreed = v ?? false),
+                    controlAffinity: ListTileControlAffinity.leading,
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: Text(tr('Main Terms aur Privacy policy se sehmat hoon. Meri awaaz, photo aur entries AI ko samajhne ke liye bheji jayengi, aur mera khata backup ke liye save hoga.'),
+                        style: t.bodySmall),
+                  ),
+                  Wrap(spacing: 4, children: [
+                    TextButton(onPressed: () => _open('terms.html'), child: Text('Terms')),
+                    TextButton(onPressed: () => _open('privacy.html'), child: Text('Privacy policy')),
+                  ]),
+                  SizedBox(height: 8),
                   FilledButton.icon(
                     onPressed: _busy ? null : _send,
                     icon: Icon(Icons.chat),
