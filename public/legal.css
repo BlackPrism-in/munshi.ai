@@ -1,8 +1,9 @@
-body { margin: 0; background: #f6f7f4; color: #1b1f1d; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", "Noto Sans", sans-serif; }
+body { margin: 0; background: #f1f5f2; color: #15221c; font: 17px/1.6 "Mukta", system-ui, -apple-system, "Segoe UI", "Noto Sans", sans-serif; }
 .legal { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; }
-h1 { color: #0f5132; font-size: 1.7rem; }
-h2 { font-size: 1.15rem; margin-top: 1.8em; }
-a { color: #0f5132; }
-.muted { color: #5f6b66; }
-.draft { background: #fff3cd; border: 1px solid #f0a202; border-radius: 8px; padding: 8px 12px; }
-@media (prefers-color-scheme: dark) { body { background: #101412; color: #e8ece9; } h1, a { color: #4cc38a; } .muted { color: #9aa7a1; } .draft { background: #3a2f0a; } }
+h1, h2 { font-family: "Baloo 2", "Mukta", sans-serif; line-height: 1.15; }
+h1 { color: #0e6b4f; font-size: 2.2rem; font-weight: 800; }
+h2 { font-size: 1.35rem; font-weight: 700; margin-top: 1.8em; }
+a { color: #0e6b4f; }
+.muted { color: #56665c; }
+.draft { background: #fef3e6; border: 1px solid #f08a24; border-radius: 8px; padding: 8px 12px; }
+@media (prefers-color-scheme: dark) { body { background: #0c1512; color: #e6eee9; } h1, a { color: #3cc492; } .muted { color: #9fb2a8; } .draft { background: #2e2112; } }
