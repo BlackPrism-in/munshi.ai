@@ -9,6 +9,7 @@ Migrations are in `supabase/migrations/`, applied in order (all applied to the l
 | `20261130000000_init.sql` | `ledgers` (the sync document), `usage` (daily limits), `bump_usage()` |
 | `20261203000000_khata_tables.sql` | `users`, `reminders`, the khata tables and the trigger that fills them |
 | `20261203000100_usage_search_path.sql` | fixes `bump_usage`'s search path (Supabase advisor warning) |
+| `20261204000000_users_root.sql` | makes `users` the root: `ledgers` and `usage` reference it, and a missing users row is created automatically |
 
 ## How data flows
 
@@ -17,28 +18,29 @@ Munshi is local-first. The phone and the web app keep the whole khata on the dev
 Each time a ledger is saved, the trigger `ledgers_copy_to_tables` calls `private.copy_ledger()`. It replaces that user's rows in `shops`, `parties`, `entries`, `items`, `bills`, `bill_lines` and `cash` with a fresh copy of the document. These tables are **read copies**, for reports, support and analytics. Never write to them: the next sync overwrites them. If a document holds something the tables can't take, the backup is still saved, the tables keep their last good copy, and Postgres logs a warning (`munshi: could not copy ledger …`).
 
 ```
-users ──< reminders                       (written by the API)
-  │ referred_by → users.ref_code
-ledgers ──1 shops                         (ledgers.data written by sync;
-   ├──< parties ──< entries                the rest copied from it by the trigger)
-   ├──< items
-   ├──< bills ──< bill_lines
-   └──< cash
-usage                                     (daily AI / voice / WhatsApp counters)
+users                                     (one per login; referred_by → users.ref_code)
+ ├──1 ledgers                             (ledgers.data written by sync)
+ │     ├──1 shops                         (these are copied from ledgers.data by the trigger)
+ │     ├──< parties ──< entries
+ │     ├──< items
+ │     ├──< bills ──< bill_lines
+ │     └──< cash
+ ├──< usage                               (daily AI / voice / WhatsApp counters)
+ └──< reminders                           (written by the API)
 ```
 
-Deleting a `ledgers` row deletes its khata tables. Deleting a `users` row deletes its reminders. `DELETE /api/account` removes the ledger, usage and user.
+Every user-owned row leads back to `users`, and every link deletes on cascade. `DELETE /api/account` deletes the `users` row, and with it the ledger, every khata table, usage and reminders. If a backup or usage count arrives for a login that has no `users` row yet (for example, a session issued before accounts were recorded), the trigger `ensure_user` creates the row instead of refusing the save.
 
 ## Tables
 
 **users** (one per login). Columns:
 - `id`: `p:+91…` for WhatsApp login, `g:…` for the old Google login.
 - `phone`, `name`.
-- `ref_code`: the shop's code in `/get?ref=…`.
+- `ref_code`: the shop's code in `/get?ref=…`. It is empty only for a row the trigger created; the next login fills it, and it never changes after that.
 - `referred_by`: the ref code of the shop whose reminder brought this user. It is set only on the first login, and only for a real code.
 - `created_at`, `last_login_at`.
 
-The API calls `record_login()` after every successful login. The login request may carry `ref`.
+The API calls `record_login()` after every successful login (WhatsApp or Google) and waits for it before returning the session. The login request may carry `ref`.
 
 **reminders** (payment reminders sent from Munshi's WhatsApp number). Columns: `user_id`, `to_hash`, `template`, `lang`, `wa_message_id`, `sent_at`. `to_hash` is an HMAC of the customer's number, so repeat reminders can be counted without storing the number. Reminders a shop sends from its own WhatsApp aren't logged.
 

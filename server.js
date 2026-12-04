@@ -110,17 +110,18 @@ app.get("/api/health", (_req, res) => res.json({
 app.post("/api/auth/google", rateLimit, async (req, res) => {
   try {
     const user = await verifyGoogle(String(req.body?.idToken || ""));
+    await recordLogin(user.id, null, refCode(user.id));
     res.json({ token: sessionToken(user), user: { name: user.name, email: user.email } });
   } catch (err) { fail(res, err.status ? err : Object.assign(err, { status: 401 })); }
 });
 app.post("/api/auth/otp/request", rateLimit, async (req, res) => {
   try { res.json(await requestOtp(req.body?.phone)); } catch (err) { fail(res, err); }
 });
-app.post("/api/auth/otp/verify", rateLimit, (req, res) => {
+app.post("/api/auth/otp/verify", rateLimit, async (req, res) => {
   try {
     const user = verifyOtp(req.body?.phone, req.body?.code, req.body?.challenge);
     const ref = String(req.body?.ref || "").replace(/[^\w-]/g, "").slice(0, 32);
-    recordLogin(user.id, user.phone, refCode(user.id), ref);
+    await recordLogin(user.id, user.phone, refCode(user.id), ref); // the users row exists before the app gets its session
     res.json({ token: sessionToken(user), phone: user.phone, user: { name: "", email: "" } });
   } catch (err) { fail(res, err); }
 });
