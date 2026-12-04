@@ -58,7 +58,18 @@ PLAY_STORE_URL=https://play.google.com/store/apps/details?id=in.blackprism.munsh
 APP_STORE_URL=
 ```
 
-Like PrismGo (`prismgo-api`) and CareLoop (`careloop-api`), Munshi should have its own system user, `munshi-api`, in Business settings → System users, with the BlackPrism WhatsApp account assigned (full access) and a token with `whatsapp_business_messaging` and `whatsapp_business_management`, set to never expire. Then a token can be revoked for one product without breaking the others.
+### Meta setup (done 4 Dec 2026)
+
+Like PrismGo (`prismgo-api`) and CareLoop (`careloop-api`), Munshi has its own Meta app and system user, so its token can be revoked without breaking the others.
+
+- **App:** `Munshi` (ID `4806284416324767`), owned by BlackPrism Private Limited, use case "Connect with customers through WhatsApp". In its WhatsApp → Production setup, the BlackPrism account has **Subscribe webhooks** on, which links the app to the account.
+- **System user:** `munshi-api` (ID `61597274847696`, Employee). It has full access to these assets:
+  - App: Munshi.
+  - WhatsApp accounts: BlackPrism.
+  - **Messaging accounts → Linked accounts: BlackPrism.** Without this asset, sends fail with `(#10) Viewer cannot access the provided Paid Message Account`.
+- **Token:** generated for munshi-api on the Munshi app, set to never expire, with `whatsapp_business_messaging` and `whatsapp_business_management`. It is stored only in Render as `WHATSAPP_ACCESS_TOKEN`.
+
+After changing any key in Render, use **Save, rebuild, and deploy**, or start a Manual Deploy. Saving alone doesn't restart the API. `GET /api/health` shows `"sync":true` and `"whatsapp":true` once both keys are live.
 
 ## How reminders choose a route
 
